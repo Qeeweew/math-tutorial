@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Math Tutorials · 交互式数学专著与前沿导论</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #faf8f4;
+        --surface: #ffffff;
+        --surface-muted: #f3efe6;
+        --border: #e5dfd3;
+        --ink: #171c26;
+        --ink-muted: #4b5563;
+        --cobalt: #1d4ed8;
+        --cobalt-soft: #eff6ff;
+        --emerald: #0f766e;
+        --emerald-soft: #f0fdfa;
+        --amber: #b45309;
+        --amber-soft: #fffbeb;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Inter", "PingFang SC", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .page {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 48px 24px 80px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 44px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-mark {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "Noto Serif SC", Georgia, serif;
+        font-weight: 700;
+        font-size: 18px;
+      }
+
+      .brand-title {
+        font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: 0.01em;
+      }
+
+      .brand-sub {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      .repo-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        transition: border-color 0.15s ease, transform 0.15s ease;
+      }
+
+      .repo-link:hover {
+        border-color: var(--cobalt);
+        color: var(--cobalt);
+        transform: translateY(-1px);
+      }
+
+      .hero {
+        margin-bottom: 44px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: var(--cobalt-soft);
+        color: var(--cobalt);
+        font-size: 12.5px;
+        font-weight: 600;
+        margin-bottom: 16px;
+      }
+
+      h1 {
+        margin: 0 0 14px;
+        font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+        font-size: clamp(30px, 4.4vw, 44px);
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+      }
+
+      .lead {
+        margin: 0;
+        max-width: 720px;
+        font-size: 16.5px;
+        color: var(--ink-muted);
+      }
+
+      .section-heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 20px;
+      }
+
+      .section-heading h2 {
+        margin: 0;
+        font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+        font-size: 22px;
+      }
+
+      .section-heading span {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12.5px;
+        color: var(--ink-muted);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 30px;
+        box-shadow: 0 1px 2px rgba(23, 28, 38, 0.04);
+      }
+
+      .card-featured {
+        border-top: 4px solid var(--cobalt);
+      }
+
+      .card-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .badge-num {
+        background: var(--ink);
+        color: #fff;
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      .badge-cobalt {
+        background: var(--cobalt-soft);
+        color: var(--cobalt);
+      }
+
+      .badge-emerald {
+        background: var(--emerald-soft);
+        color: var(--emerald);
+      }
+
+      .badge-amber {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+
+      .card h3 {
+        margin: 0 0 8px;
+        font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+        font-size: 26px;
+        line-height: 1.3;
+      }
+
+      .card-sub {
+        margin: 0 0 16px;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--cobalt);
+      }
+
+      .card-desc {
+        margin: 0 0 22px;
+        color: var(--ink-muted);
+        font-size: 15px;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+
+      .stat {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+
+      .stat-val {
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 700;
+        font-size: 18px;
+        color: var(--ink);
+      }
+
+      .stat-lbl {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        margin-top: 2px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 22px;
+      }
+
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 22px;
+        border-radius: 12px;
+        background: var(--cobalt);
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 14.5px;
+        transition: background 0.15s ease, transform 0.15s ease;
+      }
+
+      .btn-primary:hover {
+        background: #1e40af;
+        transform: translateY(-1px);
+      }
+
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 14px;
+        transition: border-color 0.15s ease, color 0.15s ease;
+      }
+
+      .btn-secondary:hover {
+        border-color: var(--cobalt);
+        color: var(--cobalt);
+      }
+
+      .quick-links {
+        border-top: 1px solid var(--border);
+        padding-top: 18px;
+      }
+
+      .quick-links-title {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        margin-bottom: 10px;
+      }
+
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 11px;
+        border-radius: 8px;
+        background: var(--surface-muted);
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 12.5px;
+        font-weight: 500;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .chip:hover {
+        background: var(--cobalt-soft);
+        color: var(--cobalt);
+      }
+
+      .card-upcoming {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(243, 239, 230, 0.55));
+        border-style: dashed;
+      }
+
+      .card-upcoming h3 {
+        font-size: 19px;
+      }
+
+      footer {
+        margin-top: 56px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 13px;
+        color: var(--ink-muted);
+      }
+
+      footer a {
+        color: var(--cobalt);
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">Δ</div>
+          <div>
+            <div class="brand-title">Math Tutorials</div>
+            <div class="brand-sub">Interactive Mathematical Monographs</div>
+          </div>
+        </div>
+        <a
+          class="repo-link"
+          href="https://github.com/Qeeweew/math-tutorial"
+          target="_blank"
+          rel="noreferrer"
+        >
+          GitHub · Qeeweew/math-tutorial ↗
+        </a>
+      </header>
+
+      <section class="hero">
+        <div class="eyebrow">交互式大学数学教材与前沿理论专题仓库</div>
+        <h1>从基础微积分与线性代数，直抵现代数学前沿</h1>
+        <p class="lead">
+          本仓库持续收录面向本科起点的严谨互动数学专题教程。每个专题均从零搭建所需前置知识，结合可拖拽的几何/代数可视化实验、分步交互证明与隐藏答案习题，并清晰标注经典数学与前沿预印本的学术边界。
+        </p>
+      </section>
+
+      <div class="section-heading">
+        <h2>已上线专题教程</h2>
+        <span>tutorials/ · 自动构建发布至 GitHub Pages</span>
+      </div>
+
+      <section class="grid">
+        <article class="card card-featured">
+          <div class="card-meta">
+            <span class="badge badge-num">COURSE 01</span>
+            <span class="badge badge-cobalt">大一起点 · 严谨前置</span>
+            <span class="badge badge-emerald">基于 openai/math</span>
+            <span class="badge badge-amber">含 Lean 形式化边界说明</span>
+          </div>
+
+          <h3>欧氏与算术张量几何</h3>
+          <p class="card-sub">
+            从基础线性代数、凸几何与 p-进数出发，系统贯通代数复杂度下界与数论三大分支
+          </p>
+          <p class="card-desc">
+            第 0–3 章与第 6 章系统建构域与有限域、矩阵秩/SVD、外代数反对易子、张量积、Fekete 引理与 Strassen 渐近谱、凸包平均宽度、CAT(0) 非正曲率、Ostrowski 定理、p-进完备化、数域乘法矩阵与域迹、阿代尔环等前置基石；第 4、7 章深入欧氏与算术张量几何核心；第 5、8、9、10 章分别拆解 Valiant 层次分离与 ω = 9/4、推广黎曼猜想（ERH）、abc 与有效 Vojta 猜想、周期/单值群与 Schanuel 猜想。
+          </p>
+
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-val">11 章</div>
+              <div class="stat-lbl">第 0–10 章（4 编完整体系）</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">22 个</div>
+              <div class="stat-lbl">可交互数学可视化实验台</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">43 道</div>
+              <div class="stat-lbl">分难度隐藏提示与解答习题</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">70 条</div>
+              <div class="stat-lbl">可检索术语与符号索引</div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <a class="btn-primary" href="./arithmetic-tensor-geometry/">进入完整互动教材 →</a>
+            <a class="btn-secondary" href="./arithmetic-tensor-geometry/#ch0">从第 0 章线代基石起步</a>
+            <a class="btn-secondary" href="./arithmetic-tensor-geometry/#glossary">浏览 70 条术语索引</a>
+          </div>
+
+          <div class="quick-links">
+            <div class="quick-links-title">章节直达</div>
+            <div class="chips">
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch0">Ch 0 线代基石与 SVD/外代数</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch1">Ch 1 多重线性与张量</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch2">Ch 2 Fekete 与 Strassen 谱</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch3">Ch 3 凸几何与 CAT(0)</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch4">Ch 4 欧氏张量几何</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch5">Ch 5 ω=9/4 · VP≠VNP · 向日葵</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch6">Ch 6 p-进数、域迹与阿代尔</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch7">Ch 7 双误差与阿代尔比较</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch8">Ch 8 推广黎曼猜想 (ERH)</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch9">Ch 9 abc 与有效 Vojta</a>
+              <a class="chip" href="./arithmetic-tensor-geometry/#ch10">Ch 10 周期、单值群与 Schanuel</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card card-upcoming">
+          <div class="card-meta">
+            <span class="badge badge-cobalt">EXTENSIBLE HUB</span>
+          </div>
+          <h3>更多前沿数学互动专题 · 持续扩展中</h3>
+          <p class="card-desc" style="margin-bottom: 0">
+            本仓库采用多专题架构：只需在 <code>tutorials/&lt;slug&gt;/</code> 下新增独立的 Vite/React 互动教程工程并推送至 <code>main</code>，GitHub Actions 会自动构建并部署到 <code>/math-tutorial/&lt;slug&gt;/</code>。
+          </p>
+        </article>
+      </section>
+
+      <footer>
+        <span>Published via GitHub Pages · <code>Qeeweew/math-tutorial</code></span>
+        <span>
+          <a href="https://github.com/Qeeweew/math-tutorial" target="_blank" rel="noreferrer">查看源码与新增教程指南</a>
+        </span>
+      </footer>
+    </main>
+  </body>
+</html>

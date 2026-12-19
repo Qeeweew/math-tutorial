@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #FAF8F4;
+  --paper-elevated: #FFFFFF;
+  --paper-subtle: #F3EFE7;
+  --paper-warm: #EFEAE0;
+  --ink: #171C26;
+  --ink-secondary: #333D4E;
+  --ink-muted: #5F6B7A;
+  --cobalt: #1D4ED8;
+  --cobalt-soft: #EFF6FF;
+  --emerald: #0F766E;
+  --emerald-soft: #F0FDFA;
+  --terracotta: #B91C1C;
+  --terracotta-soft: #FEF2F2;
+  --amber: #B45309;
+  --amber-soft: #FFFBEB;
+  --rule: #E4DFD5;
+  --rule-strong: #D1C9BC;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    margin: 0;
+  }
+
+  h1, h2, h3, .font-serif-sc {
+    font-family: 'Noto Serif SC', 'Songti SC', 'Georgia', 'Times New Roman', serif;
+  }
+
+  code, pre, .font-mono-code {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  button, a, input, select, textarea, summary {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(29, 78, 216, 0.55);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+/* Monograph typography helpers */
+.monograph-prose {
+  color: #242B38;
+  font-size: 0.98rem;
+  line-height: 1.85;
+  letter-spacing: 0.005em;
+}
+
+.monograph-prose p {
+  margin-top: 0;
+  margin-bottom: 0.9rem;
+}
+
+.monograph-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.monograph-prose strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.monograph-card {
+  background-color: var(--paper-elevated);
+  border: 1px solid var(--rule);
+  box-shadow: 0 1px 2px rgba(23, 28, 38, 0.04), 0 4px 16px -8px rgba(23, 28, 38, 0.06);
+}
+
+/* KaTeX responsive typography & display scrolling */
+.katex {
+  font-size: 1.03em;
+  color: inherit;
+}
+
+.math-display-container {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 0.5rem 0.25rem;
+  margin: 0.75rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: #CFC7B8 transparent;
+}
+
+.math-display-container::-webkit-scrollbar {
+  height: 6px;
+}
+
+.math-display-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.math-display-container::-webkit-scrollbar-thumb {
+  background-color: #D1C9BC;
+  border-radius: 9999px;
+}
+
+.math-display-container .katex-display {
+  margin: 0.15rem 0;
+  overflow: visible;
+}
+
+.math-display-container .katex {
+  font-size: 1.07em;
+}
+
+/* Subtle sidebar scrollbar */
+.monograph-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #D7D0C3 transparent;
+}
+
+.monograph-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.monograph-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.monograph-scroll::-webkit-scrollbar-thumb {
+  background-color: #D7D0C3;
+  border-radius: 9999px;
+}
+
+.monograph-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #B8AF9F;
+}
+
+/* Editorial custom range sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 22px;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: #DFD9CC;
+  border: 1px solid #D2CBB9;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--cobalt);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(23, 28, 38, 0.25);
+  margin-top: -6.5px;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  background: #1E40AF;
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.25), 0 1px 4px rgba(23, 28, 38, 0.25);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: #DFD9CC;
+  border: 1px solid #D2CBB9;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--cobalt);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(23, 28, 38, 0.25);
+}
+
+/* Academic table polish */
+.monograph-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.monograph-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink);
+  background-color: var(--paper-subtle);
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--rule-strong);
+  padding: 0.65rem 0.85rem;
+}
+
+.monograph-table td {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.65rem 0.85rem;
+  vertical-align: top;
+  color: var(--ink-secondary);
+}
+
+.monograph-table tbody tr:last-child td {
+  border-bottom: 1.5px solid var(--ink);
+}
