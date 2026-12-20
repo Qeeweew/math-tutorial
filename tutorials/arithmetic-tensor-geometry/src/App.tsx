@@ -421,13 +421,13 @@ export default function App() {
       {/* Desktop Sticky Collapsible Sidebar */}
       <aside
         aria-hidden={!desktopSidebarOpen}
-        className={`hidden lg:block lg:shrink-0 overflow-hidden transition-[width] duration-200 ease-out ${
+        className={`hidden lg:block lg:sticky lg:top-0 lg:h-screen lg:self-start lg:shrink-0 overflow-hidden transition-[width] duration-200 ease-out ${
           desktopSidebarOpen
             ? 'lg:w-76 xl:w-80 border-r border-[#E4DFD5]'
             : 'lg:w-0 border-r-0'
         }`}
       >
-        <div className="sticky top-0 h-screen w-76 xl:w-80">{sidebarContent}</div>
+        <div className="h-full w-76 xl:w-80">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Drawer Overlay */}
