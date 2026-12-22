@@ -1,0 +1,233 @@
+import type { GuideMeta, ModuleMeta } from '../types';
+
+export const MODULES: ModuleMeta[] = [
+  {
+    id: 'm00',
+    code: 'M0',
+    shortTitle: '证明起手式与计算地基',
+    title: 'Module 0：证明起手式与计算地基',
+    subtitle: '极简图灵机、渐近与概率界、对角化三部曲及时间/空间层级定理',
+    phase: '地基与验证',
+    proofPrimitive: '对角化与自指（Diagonalization）',
+    aiFocus: ['计算资源公理', 'Test-Time Compute 原型'],
+    vizIds: ['diagonalization-matrix', 'hierarchy-growth'],
+    dependsOn: [],
+    dagPos: { x: 460, y: 52 },
+  },
+  {
+    id: 'm01',
+    code: 'M1',
+    shortTitle: 'P、NP、TFNP 与验证不对称',
+    title: 'Module 1：P、NP、TFNP 与验证-生成不对称',
+    subtitle: '电路版 Cook-Levin、范式归约、梯度下降 CLS 完全性与 SAT 相变',
+    phase: '地基与验证',
+    proofPrimitive: '归约与小组件构造（Reductions & Gadgets）',
+    aiFocus: ['RLVR 与可验证奖励', '非凸优化 CLS 边界', 'Proof Complexity'],
+    vizIds: ['circuit-cook-levin', 'random-sat-phase', 'cls-landscape'],
+    dependsOn: ['m00'],
+    dagPos: { x: 240, y: 150 },
+  },
+  {
+    id: 'm02',
+    code: 'M2',
+    shortTitle: '电路复杂性与 Transformer/CoT',
+    title: 'Module 2：电路复杂性与并行深度',
+    subtitle: 'AC⁰/TC⁰/NC¹、Razborov-Smolensky 下界、Transformer/SSM 天花板与 CoT 跃迁',
+    phase: '架构与瓶颈',
+    proofPrimitive: '计数与低次多项式逼近（Polynomial Method）',
+    aiFocus: ['Transformer TC⁰ 极限', 'SSM 状态幻觉', 'MPC 等价性', 'CoT 深度-时间权衡'],
+    vizIds: ['circuit-hierarchy-explorer', 'cot-depth-time', 'poly-approx-parity'],
+    dependsOn: ['m00', 'm01'],
+    dagPos: { x: 680, y: 150 },
+  },
+  {
+    id: 'm03',
+    code: 'M3',
+    shortTitle: '细粒度与通信复杂性',
+    title: 'Module 3：细粒度复杂性与通信复杂性',
+    subtitle: 'SETH 与 Attention 二次壁垒、愚弄集/秩下界、KV-Cache 与单层组合极限',
+    phase: '架构与瓶颈',
+    proofPrimitive: '信息切面瓶颈与愚弄集/秩论证（Fooling Set & Rank）',
+    aiFocus: ['Attention Bounded-Entry 相变', 'KV-Cache 空间下界', '多跳组合瓶颈'],
+    vizIds: ['attention-threshold', 'communication-matrix', 'pointer-chasing'],
+    dependsOn: ['m01', 'm02'],
+    dagPos: { x: 680, y: 266 },
+  },
+  {
+    id: 'm04',
+    code: 'M4',
+    shortTitle: '随机化、去随机化与 #P',
+    title: 'Module 4：随机化、去随机化与计数复杂性',
+    subtitle: 'BPP、Schwartz-Zippel 引理、硬度换随机性与积和式 #P-Complete',
+    phase: '随机与监督',
+    proofPrimitive: '概率法与反浓度界（Probabilistic Method）',
+    aiFocus: ['PIT 随机校验', '配分函数 #P 墙', 'MCMC 采样破局'],
+    vizIds: ['schwartz-zippel-grid', 'bpp-amplification', 'permanent-vs-det'],
+    dependsOn: ['m01', 'm02'],
+    dagPos: { x: 240, y: 266 },
+  },
+  {
+    id: 'm05',
+    code: 'M5',
+    shortTitle: '交互证明、PCP 与可扩展监督',
+    title: 'Module 5：交互证明、PCP 与可扩展监督',
+    subtitle: '算术化、Sum-Check、IP = PSPACE、PCP 定理、双高效辩论与 PAC 验证',
+    phase: '随机与监督',
+    proofPrimitive: '算术化与博弈健全性（Arithmetization & Soundness）',
+    aiFocus: ['Doubly-Efficient Debate', 'Prover-Verifier Games', 'PAC Verification'],
+    vizIds: ['sum-check-protocol', 'debate-game-tree'],
+    dependsOn: ['m01', 'm04'],
+    dagPos: { x: 240, y: 382 },
+  },
+  {
+    id: 'm06',
+    code: 'M6',
+    shortTitle: '平均情况、密码学与统计-计算鸿沟',
+    title: 'Module 6：平均情况、密码学与统计-计算鸿沟',
+    subtitle: 'Impagliazzo 五个世界、OWF/LWE、SQ 下界、不可检测后门与隐形水印',
+    phase: '平均与边界',
+    proofPrimitive: '混合论证与统计不可区分性（Hybrid & SQ）',
+    aiFocus: ['LPN / Planted Clique 三相图', 'SQ 覆盖 SGD', '白盒后门', '无损水印'],
+    vizIds: ['impagliazzo-worlds', 'stat-comp-gap', 'prf-watermark'],
+    dependsOn: ['m02', 'm04'],
+    dagPos: { x: 680, y: 382 },
+  },
+  {
+    id: 'm07',
+    code: 'M7',
+    shortTitle: '元复杂性、压缩与三大障碍',
+    title: 'Module 7：元复杂性、压缩与三大证明障碍',
+    subtitle: 'Kolmogorov 复杂性、Kᵗ 与 Liu-Pass 定理、相对化/自然证明/代数化障碍',
+    phase: '平均与边界',
+    proofPrimitive: '压缩归约与障碍诊断（Meta-Complexity）',
+    aiFocus: ['压缩即智能的严格边界', 'OWF ⇔ Avg-Case Kᵗ', '下界证明为何困难'],
+    vizIds: ['kolmogorov-gap', 'barriers-matrix'],
+    dependsOn: ['m05', 'm06'],
+    dagPos: { x: 460, y: 492 },
+  },
+  {
+    id: 'm08',
+    code: 'M8',
+    shortTitle: '量子 BQP、博弈与 Capstone',
+    title: 'Module 8：前沿收束 —— 量子 BQP、多智能体与毕业项目',
+    subtitle: 'BQP 边界与 Grover 振幅放大、PPAD 多智能体均衡及三大硬核 Capstone',
+    phase: '平均与边界',
+    proofPrimitive: '综合迁移与前沿建模（Synthesis）',
+    aiFocus: ['量子边界与 BBBV', '多智能体均衡计算', '毕业研究项目'],
+    vizIds: ['bqp-grover', 'capstone-planner'],
+    dependsOn: ['m03', 'm05', 'm07'],
+    dagPos: { x: 460, y: 594 },
+  },
+];
+
+export const GUIDES: GuideMeta[] = [
+  {
+    id: 'proof-toolkit',
+    title: '证明工具箱：7 大证明原语与 AI 对抗审校协议',
+    shortTitle: '7 大证明原语',
+    subtitle: '面向工程背景学习者的形式化证明脚手架与自查清单',
+    badge: '工具手册',
+  },
+  {
+    id: 'complexity-atlas',
+    title: 'AI 时代复杂性类全景图谱',
+    shortTitle: '复杂性类图谱',
+    subtitle: '从 AC⁰ / TC⁰ 到 TFNP / #P / IP / BQP 的定义、包含关系与代表性 AI 问题',
+    badge: '速查参考',
+  },
+  {
+    id: 'reading-list',
+    title: '分级教材与前沿论文精读指南',
+    shortTitle: '书单与论文',
+    subtitle: '经典主干教材与 2020–2025 核心 AI 复杂性理论论文路线',
+    badge: '文献导读',
+  },
+];
+
+export const PARADIGM_SHIFTS = [
+  {
+    axis: '核心计算模型',
+    classic: '单带串行图灵机；布尔电路仅作靠后选修章',
+    aiEra: 'GPU 上神经网络是常数深度并行阈值电路（TC⁰）+ MPC；CoT 用串行步数换电路深度',
+    strategy: '电路前置、图灵机极简：跳过 4 周形式语言体操，直击并行深度与 CoT 表达力',
+  },
+  {
+    axis: '问题范式',
+    classic: '最坏情况判定问题与 20+ 图论 NP-Complete 归约大全',
+    aiEra: '深度学习绕开最坏情况；梯度下降与均衡属 TFNP；核心瓶颈在平均情况与统计-计算鸿沟',
+    strategy: '归约只学 4 个范式样本；主攻 TFNP/CLS、Impagliazzo 五世界、SQ 与低次多项式下界',
+  },
+  {
+    axis: '核心不对称性',
+    classic: 'P vs NP 停留在“找解 vs 验解”的哲学讨论',
+    aiEra: '验证比生成容易是 RLVR 的第一性原理；弱监督强 AI 本质上是双高效交互证明与辩论博弈',
+    strategy: '将 Sum-Check、IP = PSPACE、PCP 与 Debate/PVG 提拔为核心支柱模块',
+  },
+  {
+    axis: '效率标尺',
+    classic: '多项式时间 P 内部一视同仁（O(n) 与 O(n¹⁰) 等价）',
+    aiEra: '长上下文时代，O(n) 与 O(n²)、显存与 KV-Cache 带宽决定工程与科学边界',
+    strategy: '提拔细粒度复杂性（SETH / Attention 二次墙）与通信复杂性（单层瓶颈/流式空间）',
+  },
+  {
+    axis: '智能、压缩与安全',
+    classic: 'Kolmogorov 复杂性只是注脚；密码学被隔在隔壁课程',
+    aiEra: '“压缩即智能”的真实边界是时间受限 Kᵗ；密码学直接刻画不可学、不可检测后门与水印',
+    strategy: '打通“压缩（Kᵗ）— 学习（PAC/SQ）— 密码学（OWF/LWE）”三大主线',
+  },
+  {
+    axis: '学习与验证方式',
+    classic: '默认学生自带数学系证明直觉，纯纸笔啃定理',
+    aiEra: '工程背景学习者擅长代码与实验直觉，且可利用 AI 充当严格对抗审校人',
+    strategy: '实验可视化先行 → 精证承重墙定理 → AI 论文映射 → 分层练习与参考解答',
+  },
+];
+
+export const RESTRUCTURING_MATRIX = [
+  {
+    kind: '删减 / 附录化',
+    color: 'slate',
+    items: [
+      'DFA/NFA 最小化、PDA、CFG/CNF/Pumping Lemma 体操',
+      '单带模拟多带图灵机的繁琐磁带编码细节',
+      '复杂性动物园中极少使用的边缘折叠技巧',
+    ],
+  },
+  {
+    kind: '极简压缩',
+    color: 'amber',
+    items: [
+      '图灵机与可计算性（压缩至 M0 一章：通用性 + 对角化 + 层级定理）',
+      'NP-Complete 归约题海（精选 4 个 Gadget 范式 + 电路版 Cook-Levin）',
+      '量子复杂性（精准定位 BQP、BBBV 与结构性加速，不堆算符细节）',
+    ],
+  },
+  {
+    kind: '大幅提拔',
+    color: 'indigo',
+    items: [
+      '布尔电路与并行深度层级（AC⁰, TC⁰, NC¹, P/poly）',
+      '通信复杂性（愚弄集、矩阵秩、Index / Disjointness）',
+      '交互证明、算术化与 PCP（Sum-Check, IP = PSPACE）',
+      '平均情况复杂性与 Impagliazzo 五个世界',
+    ],
+  },
+  {
+    kind: '全新引入',
+    color: 'teal',
+    items: [
+      'Transformer / SSM / CoT 的 TC⁰、MPC 与 P 表达力刻画',
+      '细粒度复杂性（SETH / OV）与 Attention 有界元素相变',
+      'TFNP、梯度下降 CLS 完全性与 SAT 相变/Proof Complexity',
+      'SQ 与低次多项式下界、Doubly-Efficient Debate、PVG、Liu-Pass Kᵗ、后门与水印',
+    ],
+  },
+];
+
+export const MODULE_MAP: Record<string, ModuleMeta> = Object.fromEntries(
+  MODULES.map((m) => [m.id, m]),
+);
+
+export const GUIDE_MAP: Record<string, GuideMeta> = Object.fromEntries(
+  GUIDES.map((g) => [g.id, g]),
+);
