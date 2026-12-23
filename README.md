@@ -9,7 +9,7 @@
 | 编号 | 专题名称 | 路径 | 在线访问 | 内容概览 |
 | :--- | :--- | :--- | :--- | :--- |
 | 01 | **欧氏与算术张量几何** | `tutorials/arithmetic-tensor-geometry/` | [进入教材](https://qeeweew.github.io/math-tutorial/arithmetic-tensor-geometry/) | 11 章（第 0–10 章）、22 个交互数学实验室、43 道隐藏答案习题、70 条术语索引；从基础线代/SVD/外代数/凸几何/$p$-进数出发，系统导读 `openai/math` 的欧氏与算术张量几何及其在复杂度理论（$\omega=9/4, \mathrm{VP}\ne\mathrm{VNP}$、向日葵）与数论（ERH、$abc$/Vojta、周期与 Schanuel）中的应用 |
-| 02 | **现代计算复杂性理论（AI 时代重构版）** | `tutorials/complexity-theory/` | [进入教材](https://qeeweew.github.io/math-tutorial/complexity-theory/) | 9 大模块（M0–M8）、23 个真实数值计算交互实验台、44 道分层隐藏提示与解答习题、3 份参考手册（7 大证明原语 / 30 类全景图谱 / 分级书单与前沿论文）；面向 AI 时代重构，完整覆盖电路/Transformer/SSM/CoT、SETH 与 Attention 相变、通信下界、Sum-Check / IP=PSPACE / Debate / PVG、统计-计算鸿沟与 SQ 下界、$K^t$ 与 Liu–Pass 定理、三大证明障碍及量子 $\mathsf{BQP}$ 边界 |
+| 02 | **现代计算复杂性理论（2026.12 重构版）** | `tutorials/complexity-theory/` | [进入教材](https://qeeweew.github.io/math-tutorial/complexity-theory/) | 9 大模块（M0–M8）、24 个真实数值计算交互实验台、49 道分层隐藏提示与解答习题、3 份参考手册（7 大证明原语与 Lean 4 审校 / 2026 红绿灯全景图谱 / 2020–2026 文献指南）；按 2026 年底最新学术版图全面重构，覆盖 Williams $\sqrt{t\log t}$ 时空模拟、ETH/SETH/3SUM/APSP 证伪与 OV 孤堡、无条件通信墙、$\mathsf{L}=\mathsf{RL}=\mathsf{BPL}$ 前沿、$\mathsf{VP}\neq\mathsf{VNP}$ 与 $\omega=9/4$ 代数分岔、UGC 突破、统计-计算鸿沟与结构化格银河系量子算法 |
 
 ## 本地运行单个专题
 

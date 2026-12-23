@@ -1,4 +1,6 @@
-前三个模块刻画的都是确定性或非确定性的边界。本章我们引入两股截然不同的力量：**随机硬币（randomness）**与**精确计数（counting）**。令人意外的是，两者在计算复杂性谱系中拉开了极其悬殊的差距——随机化算法通常被认为“并不会带来指数级加速”（主流猜想 $\mathsf{P} = \mathsf{BPP}$），甚至可以被一段短得惊人的“硬度种子”彻底消除；而精确计数 $\mathsf{\#P}$ 却强悍到令人敬畏，只需一次计数神谕就能吞下整个多项式层级 $\mathsf{PH}$。更妙的是，本章还将为你装备全课最趁手的代数武器 **Schwartz–Zippel 引理**——它既是随机检验多项式恒等性的瑞士军刀，也是下一章交互证明 $\mathsf{IP} = \mathsf{PSPACE}$ 的绝对心脏。
+前三个模块刻画的都是确定性或非确定性的边界。本章我们引入两股截然不同的力量：**随机硬币（randomness）**与**精确计数（counting）**。令人意外的是，两者在计算复杂性谱系中拉开了极其悬殊的差距——随机化算法通常被认为“并不会带来指数级加速”（主流猜想 $\mathsf{P} = \mathsf{BPP}$），甚至在空间受限世界里正被逼近精确去随机化（§3.3 的 2026 年 $\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$ 前沿）；而精确计数 $\mathsf{\#P}$ 却强悍到令人敬畏，只需一次计数神谕就能吞下整个多项式层级 $\mathsf{PH}$。更妙的是，本章还将为你装备全课最趁手的代数武器 **Schwartz–Zippel 引理**——它既是随机检验多项式恒等性的瑞士军刀，也是下一章交互证明 $\mathsf{IP} = \mathsf{PSPACE}$ 的绝对心脏；并在 §5 打开通往**代数复杂性（$\mathsf{VP}$ vs $\mathsf{VNP}$ 与矩阵乘法指数 $\omega = 9/4$）**的历史分岔口。
+
+> **确定性状态标尺（截至 2026 年 12 月）**：🟢 经典定论 / 顶会同行评议确认 · 🔵 2026 突破（多方独立验证或已有初等人类证明） · 🟣 2026 前沿（附 Lean 4 机器形式化，全面人工同行评审进行中） · 🟡 截至 2026 年底依然严格开放。
 
 ## 1. 随机复杂性类全景：误差边界的生死线
 
@@ -421,6 +423,47 @@ $$
 
 这正是现代理论界压倒性地相信 $\mathsf{P} = \mathsf{BPP}$ 的根本原因：与“$\mathsf{P} \neq \mathsf{NP}$”相比，“指数时间类 $\mathsf{E}$ 里总该有一个问题需要指数级电路”弱得多也自然得多。
 
+### 3.3 空间受限去随机化与 2026 年 $\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$ 前沿
+
+时间去随机化 $\mathsf{P} \stackrel{?}{=} \mathsf{BPP}$ 至今仍依赖于未证的电路硬度假设；然而把资源约束从“多项式时间”切换到“**对数工作空间** $O(\log n)$”时，去随机化的结构骤然明朗——因为机器总共只有 $\operatorname{poly}(n)$ 个配置状态，而且随机比特一旦读过就会被“遗忘”，无法像一般电路那样被任意反复组合！这催生了过去三十余年最壮观的去随机化长跑，并在 2026 年秋迎来重磅冲击。
+
+:::definition 对数空间随机复杂性类：$\mathsf{RL}$ 与 $\mathsf{BPL}$
+考虑配备一条只读输入带、一条 $O(\log n)$ 空间可读写工作带，以及一条**单向只读（read-once）**均匀随机比特带，且在所有随机串上均于 $\operatorname{poly}(n)$ 步内停机的概率图灵机 $M(x, r)$（要求“单向只读”是为了防止对数空间机器免费重读同一段长随机串从而变相获得额外空间；显式加上多项式时间界则避免无限循环）。对判定语言 $L \subseteq \{0,1\}^*$：
+
+1. **$\mathsf{RL}$（单边错误对数空间）**：存在这样的 $M$，使得若 $x \in L$ 则 $\Pr_r[M(x, r) = 1] \ge \frac{1}{2}$；若 $x \notin L$ 则 $\Pr_r[M(x, r) = 1] = 0$。
+2. **$\mathsf{BPL}$（有界双边错误对数空间）**：存在这样的 $M$，使得若 $x \in L$ 则 $\Pr_r[M(x, r) = 1] \ge \frac{2}{3}$；若 $x \notin L$ 则 $\Pr_r[M(x, r) = 1] \le \frac{1}{3}$。
+:::
+
+**基础包含链（🟢 经典定论）**：
+$$
+\mathsf{L} \subseteq \mathsf{RL} \subseteq \mathsf{BPL} \subseteq \mathsf{P}, \qquad \mathsf{RL} \subseteq \mathsf{NL}.
+$$
+其中 $\mathsf{L} \subseteq \mathsf{RL} \subseteq \mathsf{BPL}$ 与 $\mathsf{RL} \subseteq \mathsf{NL}$ 直接来自定义（$\mathsf{RL}$ 的接受随机串可由 $\mathsf{NL}$ 机器边猜边验证，无需存储）；而 $\mathsf{BPL} \subseteq \mathsf{P}$ 可通过动态规划验证：固定输入 $x \in \{0,1\}^n$ 后，$M$ 至多有 $N = \operatorname{poly}(n)$ 个配置（工作带内容 + 读写头位置 + 状态），由于随机带单向只读，机器的演化恰好构成 $N$ 阶随机转移矩阵 $P$ 上的马尔可夫链，在精确二进有理数 $k / 2^t$（分子位数 $O(T(n)) = \operatorname{poly}(n)$）下逐层计算 $p_{t+1} = p_t P$（$t = 0, \dots, T(n)-1$）即可在多项式时间内求出精确接受概率！相比之下，**$\mathsf{NL} \stackrel{?}{=} \mathsf{L}$** 以及一般意义下是否 $\mathsf{BPL} \subseteq \mathsf{NL}$，截至 2026 年底均**严格开放（🟡）**。
+
+下表梳理了空间受限去随机化从经典里程碑到 2026 年前沿的完整脉络：
+
+| 时间与学者 | 核心结论 | 状态 | 关键技术直觉 |
+| :--- | :--- | :--- | :--- |
+| **Nisan (1992)** | $\mathsf{BPL} \subseteq \mathsf{DSPACE}(\log^2 n)$ | 🟢 经典定论 | 用 $O(\log^2 n)$ 种子递归拉伸的两两独立哈希 PRG 欺骗只读一次分支程序（ROBP） |
+| **Saks & Zhou (1999)** | $\mathsf{BPL} \subseteq \mathsf{DSPACE}(\log^{3/2} n)$ | 🟢 经典定论 | 对随机转移矩阵的递归幂乘引入移位截断扰动，跨递归层复用少量随机种子 |
+| **Reingold (2005)** | $\mathsf{USTCON} \in \mathsf{L}$，故 $\mathsf{SL} = \mathsf{L}$ | 🟢 经典定论 | 用 zig-zag 图积在对数空间将无向图迭代转为常数度扩展图，取代随机游走 |
+| **Hoza 等 (2021–2024)** | $\mathsf{BPL} \subseteq \mathsf{DSPACE}(\log^{3/2} n / \sqrt{\log\log n})$ 等持续改进 | 🟢 顶会确认 | 加权 PRG、击中集（hitting set）与伪分布技术持续逼近 $\mathsf{L} = \mathsf{BPL}$ |
+| **OpenAI (2026.09/10)** | `openai/math` Item 103 宣称 $\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$ | 🟣 前沿审校中 | 108 页手稿 + 显式图灵机模型 Lean 形式化；内存边界记账与 $\log^2 n$ 瓶颈消除细节仍在独立审查 |
+
+**经典基石的核心直觉（Nisan 1992 与 Reingold 2005）**：
+- **Nisan 递归哈希生成器（1992）**：对任意固定输入 $x \in \{0,1\}^n$，把一台 $O(\log n)$ 空间、$T = \operatorname{poly}(n)$ 时间的随机机器视作宽度 $w = \operatorname{poly}(n)$、长度 $T$ 的**只读一次分支程序（Read-Once Branching Program, ROBP）**——每读取一个新的随机比特，机器就沿转移图从当前层状态跳向下一层状态。Nisan 取种子 $s \in \{0,1\}^r$（$r = O(\log n)$）及 $k = \lceil \log_2 T \rceil = O(\log n)$ 个独立抽取的两两独立哈希函数 $h_1, \dots, h_k : \{0,1\}^r \to \{0,1\}^r$（每个仅需 $2r$ 比特描述），递归定义
+  $$
+  G_0(s) := s, \qquad G_k(s, h_1, \dots, h_k) := G_{k-1}(s, h_1, \dots, h_{k-1}) \circ G_{k-1}\bigl(h_k(s), h_1, \dots, h_{k-1}\bigr).
+  $$
+  每递归一层，输出长度翻倍（总长 $r \cdot 2^k \ge T$），而总种子长度仅为 $(2k + 1) r = O(\log^2 n)$！核心证明利用哈希函数的混洗性（leftover hash lemma 精神）：一旦左半程跑完到达中间层状态 $v$，对绝大多数 $h_k$，在已知 $v$ 的条件下 $h_k(s)$ 在右半程眼中依然接近均匀随机！随后确定性算法枚举全部 $2^{O(\log^2 n)}$ 个种子并统计接受比例：同一时刻只需保存当前种子、递归栈（深度 $O(\log n)$，每层存 $O(\log n)$ 比特）以及机器配置，总空间恰为 $O(\log^2 n)$！（注：直接枚举耗时准多项式 $n^{O(\log n)}$；Nisan 1994 进一步利用迭代收缩证明了单边错误类 $\mathsf{RL} \subseteq \mathsf{SC}$，即同时满足多项式时间与 $O(\log^2 n)$ 空间。）
+- **Reingold（2005）与对称对数空间 $\mathsf{SL} = \mathsf{L}$**：早在 1979 年，Aleliunas–Karp–Lipton–Lovász–Rackoff 就证明了无向图 $s$-$t$ 连通性 $\mathsf{USTCON} \in \mathsf{RL}$（从 $s$ 出发做 $O(n^3)$ 步随机游走几乎必覆盖所在连通分量）。Reingold（STOC 2005）用 **zig-zag 图积**构造了一套对数空间可计算的图放大变换，把任意无向图的每个连通分量拉升为常数度、对数直径的扩展图，从而直接确定性枚举所有长度 $O(\log n)$ 的路径，将 $\mathsf{USTCON}$ 放入 $\mathsf{L}$ 并一举证得 $\mathsf{SL} = \mathsf{L}$。此后 Saks–Zhou（1999）借助移位截断与跨层复用将 $\mathsf{BPL}$ 推进到 $\mathsf{DSPACE}(\log^{3/2} n)$，Hoza（2021）及 2021–2024 年加权 PRG / 击中集系列工作则进一步削减了多对数因子，一步步逼近 $\mathsf{L} = \mathsf{BPL}$ 的终点线。
+
+:::warning 2026 年前沿与严格学术边界（🟣 Lean 形式化 · 独立人工审校中）
+- **2026 年 9 月 / 10 月突破宣称**：OpenAI 在 `openai/math`（**Item 103**，《*Exact Derandomization of Logarithmic Space: L = RL = BPL*》，108 页手稿并附带 Lean 形式化）发布预印本，宣称彻底消除空间受限去随机化中的多对数开销，实现精确对数空间去随机化 **$\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$**。
+- **尚未定论的严格边界（截至 2026 年 12 月）**：尽管该手稿附带了显式图灵机模型下的 Lean 形式化，但它**尚未完成传统同行评审与学界最终定论**。目前学界专家仍围绕**显式图灵机内存边界记账（work-tape / 配置复用开销）**以及**如何彻底消除 Nisan 式 $\log^2 n$ 递归瓶颈**展开高强度独立人工审查。本教材将其严格标记为 **🟣 2026 前沿**，绝不混同为已结案的 🟢 经典定论。
+- **绝不混淆时间与空间**：即便 $\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$ 最终完全通过同行评审，它也**不蕴含**时间去随机化 **$\mathsf{P} = \mathsf{BPP}$**（🟡 截至 2026 年底依然严格开放），也**不蕴含** **$\mathsf{NL} = \mathsf{L}$**（🟡 严格开放）！因为一般 $\mathsf{BPP}$ 算法对应的不是单向读随机带的低空间状态机，而是允许随机比特任意复用与非线性组合的 $\mathsf{P/poly}$ 电路。
+:::
+
 ---
 
 ## 4. 计数复杂性 $\mathsf{\#P}$、积和式与配分函数
@@ -556,11 +599,119 @@ $$
 
 ---
 
-## 5. AI 时代映射：配分函数墙、免归一化训练与推理随机性
+## 5. 代数复杂性的历史分岔：$\mathsf{VP}$ vs $\mathsf{VNP}$ 与矩阵乘法指数 $\omega = 9/4$
+
+### 5.1 为什么必须在这里引入代数复杂性？
+
+在 §4.2 中，我们亲眼目睹了 $\det(A)$ 与 $\operatorname{perm}(A)$ 这对仅差一个符号 $\operatorname{sgn}(\sigma)$ 的孪生兄弟，在布尔计数世界中截然分离：前者轻松落入 $\mathsf{P}$，后者却是足以吞下整个 $\mathsf{PH}$ 的 $\mathsf{\#P}$-完备问题。然而，早在 1979 年，Leslie Valiant 就敏锐地意识到：**行列式和积和式本质上都不是布尔串上的判定问题，而是域 $\mathbb{F}$ 上的形式多项式（formal polynomials）！**
+
+如果我们剥离掉布尔门上那些令人眼花缭乱的比特级操作（比如模 $2$ 折叠、查表分支与非多项式编码），只允许算法用域 $\mathbb{F}$ 上的加法门 $+$ 与乘法门 $\times$ 构造**算术电路（Arithmetic Circuits）**，我们就走进了**代数复杂性（Algebraic Complexity）**宇宙。这里不仅藏着 $\mathsf{P}$ vs $\mathsf{NP}$ 的纯代数镜像 **$\mathsf{VP}$ vs $\mathsf{VNP}$**（它与 §2.2 的 Kabanets–Impagliazzo 定理直接挂钩：证明超多项式算术电路下界也正是通往确定性 PIT 的核心钥匙），更在 **2026 年 11 月**迎来了震撼整个理论计算机科学界的历史性破壁宣称！
+
+### 5.2 算术电路与 Valiant 四层经典架构（🟢 经典定论）
+
+:::definition 算术电路（Arithmetic Circuit）与 Valiant 四层核心类
+固定一个域 $\mathbb{F}$。一个**算术电路** $C$ 是一个有限有向无环图（DAG）：入度为 $0$ 的叶子节点标有形式变量 $x_1, \dots, x_m$ 或域常数 $\alpha \in \mathbb{F}$；内部节点（门）为二元加法门 $+$ 或二元乘法门 $\times$（允许无界扇出）；唯一指定输出门沿着图自底向上按环 $\mathbb{F}[x_1, \dots, x_m]$ 的规则计算一个**形式多项式** $f \in \mathbb{F}[x_1, \dots, x_m]$（切记区分形式多项式与函数值：如 $\mathbb{F}_2$ 上 $x^2 + x$ 处处取 $0$，但仍是非零形式多项式）。电路的**规模** $\operatorname{size}(C)$ 为节点（或连线）总数；其**形式次数**按叶子 $\le 1$（常数 $0$、变量 $1$）、$\deg_{\mathrm{syn}}(u + v) = \max(\deg_{\mathrm{syn}} u, \deg_{\mathrm{syn}} v)$、$\deg_{\mathrm{syn}}(u \times v) = \deg_{\mathrm{syn}} u + \deg_{\mathrm{syn}} v$ 递归定义。
+
+考虑一族多元多项式 $\{f_n\}_{n \ge 1}$，其中 $f_n \in \mathbb{F}[x_1, \dots, x_{m(n)}]$ 且变量数 $m(n) = \operatorname{poly}(n)$：
+
+1. **$\mathsf{VF}_{\mathbb{F}}$（算术公式）**：存在多项式规模的**树状算术电路（算术公式，每个门扇出至多为 $1$）**族 $\{F_n\}$ 计算 $\{f_n\}$。（由树结构自动保证 $\deg(f_n) \le \operatorname{size}(F_n) = \operatorname{poly}(n)$。）
+2. **$\mathsf{VBP}_{\mathbb{F}}$（代数分支程序，ABP）**：存在多项式规模的有向无环分层图族 $\{B_n\}$，具唯一源点 $s$ 与唯一汇点 $t$，每条边 $e$ 标以次数 $\le 1$ 的仿射线性形式 $\ell_e(x) \in \mathbb{F}[x_1, \dots, x_{m(n)}]$，满足
+   $$
+   f_n(x) = \sum_{\pi : s \leadsto t} \prod_{e \in \pi} \ell_e(x).
+   $$
+   （等价地，$f_n$ 是多项式个多项式维矩阵连乘积的 $(s, t)$ 元素，故也常称迭代矩阵乘法类。）
+3. **$\mathsf{VP}_{\mathbb{F}}$（Valiant 的 $\mathsf{P}$）**：存在多项式 $p(n)$ 与算术电路族 $\{C_n\}$ 计算 $\{f_n\}$，使得 $\operatorname{size}(C_n) \le p(n)$ **且总次数 $\deg(f_n) \le p(n)$**。（注：Valiant 原定义限制形式次数为多项式，而 Strassen 1973 / Malod–Portier 2008 的同次化定理表明，任意规模 $s$、输出总次数 $d$ 的算术电路均可改写为规模 $O(s d^2)$ 的同次电路，故两种定义严格等价！**切不可删去多项式次数约束**，否则 $s$ 次反复平方即可造出 $x^{2^s}$。）
+4. **$\mathsf{VNP}_{\mathbb{F}}$（Valiant 的 $\mathsf{NP}$）**：存在多项式 $p(n)$ 及属于 $\mathsf{VP}_{\mathbb{F}}$ 的多项式族 $\{g_n(x_1, \dots, x_{m(n)}, y_1, \dots, y_{p(n)})\}_{n \ge 1}$，使得对所有 $n$：
+   $$
+   f_n(x) = \sum_{y \in \{0,1\}^{p(n)}} g_n(x, y).
+   $$
+   这正是布尔量词 $\exists y \in \{0,1\}^{p(n)}$ 在代数世界里的精确镜像——把“逻辑或”替换成了指数规模的形式求和 $\sum$！
+
+顺便定义**代数闭包（边界复杂度）类** $\overline{\mathsf{VP}}_{\mathbb{F}}$：若存在多项式 $p(n)$ 与带微扰变元 $\varepsilon$ 的电路族 $\{C_n(x, \varepsilon)\}$（规模与对 $x$ 的次数均 $\le p(n)$），使得在 $\mathbb{F}[\varepsilon]$（或有理函数域扩展）中有 $C_n(x, \varepsilon) = f_n(x) + \varepsilon \cdot h_n(x, \varepsilon)$，则称 $\{f_n\} \in \overline{\mathsf{VP}}_{\mathbb{F}}$（直观上，$f_n$ 能被多项式规模电路以任意高逼近精度无限接近）。
+:::
+
+| 复杂性类 | 核心计算模型 / 定义 | 典型代表与完全问题（🟢） | 经典包含位置 |
+| :--- | :--- | :--- | :--- |
+| $\mathsf{VF}_{\mathbb{F}}$ | 多项式规模树状算术公式（扇出为 $1$） | 简单线性式、展开后的低次小树 | $\mathsf{VF}_{\mathbb{F}} \subseteq \mathsf{VBP}_{\mathbb{F}}$ |
+| $\mathsf{VBP}_{\mathbb{F}}$ | 多项式规模代数分支程序（ABP / 矩阵连乘） | $\det_n$（多项式投影完全，任意域无除法） | $\mathsf{VBP}_{\mathbb{F}} \subseteq \mathsf{VP}_{\mathbb{F}}$ |
+| $\mathsf{VP}_{\mathbb{F}}$ | 多项式规模 + **多项式次数**算术电路 | $\det_n$（拟多项式投影完全） | $\mathsf{VP}_{\mathbb{F}} \subseteq \mathsf{VNP}_{\mathbb{F}}$ |
+| $\overline{\mathsf{VP}}_{\mathbb{F}}$ | $\mathsf{VP}_{\mathbb{F}}$ 的代数闭包 / 边界复杂度（$\varepsilon \to 0$） | 几何复杂性理论（GCT）的核心靶标 | $\mathsf{VP}_{\mathbb{F}} \subseteq \overline{\mathsf{VP}}_{\mathbb{F}}$ |
+| $\mathsf{VNP}_{\mathbb{F}}$ | $\sum_{y \in \{0,1\}^{p(n)}} g_n(x, y)$，其中 $g_n \in \mathsf{VP}_{\mathbb{F}}$ | $\operatorname{perm}_n$（$\operatorname{char} \neq 2$）；$\mathrm{HC}_n$（**任意域**） | 代数版 $\mathsf{\#P}$ / $\mathsf{NP}$ 巅峰 |
+
+:::proposition Valiant 四层经典包含链与基准完全问题（🟢 Valiant 1979）
+对**任意域** $\mathbb{F}$，均有无条件包含链
+$$
+\mathsf{VF}_{\mathbb{F}} \subseteq \mathsf{VBP}_{\mathbb{F}} \subseteq \mathsf{VP}_{\mathbb{F}} \subseteq \mathsf{VNP}_{\mathbb{F}}.
+$$
+进一步定义**投影归约**：若 $f_n(x)$ 可通过将 $g_{q(n)}$ 的变元直接替换为 $x_i$ 或域常数 $\alpha \in \mathbb{F}$ 得到，当 $q(n) = \operatorname{poly}(n)$ 时称多项式投影（$p$-projection），当 $q(n) = n^{O(\log n)}$ 时称拟多项式投影（$qp$-projection）。则：
+
+1. **行列式 $\det_n(X) = \sum_{\sigma \in S_n} \operatorname{sgn}(\sigma) \prod_{i=1}^n x_{i,\sigma(i)}$**：属于 $\mathsf{VBP}_{\mathbb{F}}$（Mahajan–Vinay 1997 给出无除法、规模 $O(n^4)$ 的组合 ABP，在**任意域**包括 $\mathbb{F}_2$ 上成立），且是 $\mathsf{VBP}_{\mathbb{F}}$ 的 $p$-投影完全问题、$\mathsf{VP}_{\mathbb{F}}$ 的 $qp$-投影完全问题（Valiant 1979）。
+2. **积和式 $\operatorname{perm}_n(X) = \sum_{\sigma \in S_n} \prod_{i=1}^n x_{i,\sigma(i)}$**：对任意域均属于 $\mathsf{VNP}_{\mathbb{F}}$；当 **$\operatorname{char}(\mathbb{F}) \neq 2$** 时，它是 **$\mathsf{VNP}_{\mathbb{F}}$-完全**的（$p$-投影下，Valiant 1979）。
+3. **哈密顿圈多项式 $\mathrm{HC}_n(X) = \sum_{\sigma \in C_n} \prod_{i=1}^n x_{i,\sigma(i)}$**（$C_n \subset S_n$ 为 $\{1,\dots,n\}$ 上全体 $(n-1)!$ 个单轮 $n$-循环的集合）：在**任意域 $\mathbb{F}$**（包括特征 $2$！）上均为 **$\mathsf{VNP}_{\mathbb{F}}$-完全**（Valiant 1979；Bürgisser 2000）。
+:::
+
+:::proof 包含链的零跳步核验与 $\operatorname{perm}_n \in \mathsf{VNP}_{\mathbb{F}}$
+- **$\mathsf{VF}_{\mathbb{F}} \subseteq \mathsf{VBP}_{\mathbb{F}}$**：对树状公式结构归纳。叶子（变量或常数 $\alpha$）由单条边 $s \xrightarrow{\ell} t$ 实现；若 $A, B$ 分别由单源单汇 ABP 实现，则 $A + B$ 只需新增总源汇并用权 $1$ 边将两图并联（无重边且保持分层）；$A \times B$ 只需把 $A$ 的汇点与 $B$ 的源点粘合（串联）。总规模呈线性相加，且每条边权次数仍 $\le 1$。
+- **$\mathsf{VBP}_{\mathbb{F}} \subseteq \mathsf{VP}_{\mathbb{F}}$**：按 ABP 分层拓扑序动态规划，对每个顶点 $u$ 令 $v(u) = \sum_{w \to u} \ell_{w,u}(x) \cdot v(w)$（$v(s) = 1$）。总门数 $O(\lvert V \rvert + \lvert E \rvert) = \operatorname{poly}(n)$，且因每条边权次数 $\le 1$，从 $s$ 到 $t$ 的最长路径长度 $\le \lvert V \rvert$，故输出总次数 $\le \lvert V \rvert = \operatorname{poly}(n)$。
+- **$\mathsf{VP}_{\mathbb{F}} \subseteq \mathsf{VNP}_{\mathbb{F}}$**：在定义中直接取辅助变元个数 $p(n) = 0$（空和即自身）。
+- **$\operatorname{perm}_n \in \mathsf{VNP}_{\mathbb{F}}$（任意域成立）**：引入 $n^2$ 个辅助变元 $Y = (y_{ij})_{i,j \in [n]}$，构造多项式
+  $$
+  g_n(X, Y) := \prod_{i=1}^n \left(\sum_{j=1}^n y_{ij} \prod_{k \neq j} (1 - y_{ik})\right) \cdot \prod_{j=1}^n \left(\sum_{i=1}^n y_{ij} \prod_{k \neq i} (1 - y_{kj})\right) \cdot \prod_{i=1}^n \left(\sum_{j=1}^n y_{ij} x_{ij}\right).
+  $$
+  对任意 $\{0,1\}$ 矩阵 $Y \in \{0,1\}^{n \times n}$，第一项对每行恰为 $1$ 当且仅当该行 Hamming 权重恰为 $1$（权重为 $0$ 则全乘 $y_{ij} = 0$；权重 $\ge 2$ 则每个 $j$ 都必有 $k \neq j$ 使 $1 - y_{ik} = 0$）；第二项同理约束每列 Hamming 权重恰为 $1$。故前两项之积在**任意域**（含 $\mathbb{F}_2$）上都精确充当置换矩阵 $P_\sigma$ 的示性函数！而当 $Y = P_\sigma$ 时，第三项恰为 $\prod_{i=1}^n x_{i,\sigma(i)}$。显然 $g_n$ 可由规模 $O(n^3)$、形式次数 $2n^2 + 2n = O(n^2)$ 的算术电路计算（故 $g_n \in \mathsf{VP}_{\mathbb{F}}$），而 $\sum_{Y \in \{0,1\}^{n^2}} g_n(X, Y) = \operatorname{perm}_n(X)$。（$\mathrm{HC}_n \in \mathsf{VNP}_{\mathbb{F}}$ 的任意域显式验证与特征 $2$ 上 $\operatorname{perm}_n$ 退化的原因，留作 §8 练习 Q6！）
+:::
+
+### 5.3 2026 年 11 月历史性冲击：$\mathsf{VP} \neq \mathsf{VNP}$ 与 $\omega = 9/4$（🟣 前沿）
+
+在代数复杂性的另一条主干上，同样矗立着另一个半世纪悬案——**矩阵乘法指数 $\omega$**：
+$$
+\omega_{\mathbb{F}} := \inf\Bigl\{\tau \in \mathbb{R} : n \times n \text{ 矩阵乘法可在域 } \mathbb{F} \text{ 上用 } O(n^\tau) \text{ 次算术运算完成}\Bigr\}.
+$$
+自 Strassen（1969）打破朴素 $O(n^3)$ 给出 $\omega \le \log_2 7 \approx 2.807$ 以来，学界利用张量分解与激光法（laser method）艰难推进了五十余年，上界长期徘徊在 **$2.371\dots$** 附近，而下界更是从未真正越过平凡的输出规模门槛 $2$！
+
+然而在 **2026 年 11 月**，代数复杂性世界接连迎来了两项震动学界的重磅突破宣称：
+
+1. **Anthropic（2026 年 11 月 23 日）——任意域上 $\mathsf{VP} \neq \mathsf{VNP}$ 与 $\mathsf{VNP} \not\subseteq \overline{\mathsf{VP}}$（🟣）**：
+   Anthropic（内部 Claude 研究模型）发布 70 页论文，并同步公开 **Lean 4** 形式化与 **`nanoda` 独立内核检验**，宣称在**任意域 $\mathbb{F}$** 上证明哈密顿圈多项式 $\mathrm{HC}_n$ 与（特征 $\neq 2$ 时）积和式 $\operatorname{perm}_n$ 需要超多项式规模的算术电路，具体下界为
+   $$
+   m^{\Omega((\log m)^{1/3})}
+   $$
+   （$m$ 为对应输入/变元规模记号），并且该下界强到同时排除了代数闭包包含 **$\mathsf{VNP}_{\mathbb{F}} \subseteq \overline{\mathsf{VP}}_{\mathbb{F}}$**！
+2. **OpenAI（同日数小时后，`openai/math`）——《*VP and VNP are different*》与 Research Family #379（🟣）**：
+   OpenAI 独立发布《*VP and VNP are different*》，宣称给出边际算术电路下界 $\exp(\Omega((\log n)^{5/4}))$；随后迅速扩展为 **Research Family #379（欧氏张量几何体系）**，宣称一口气击穿三大核心猜想：
+   - **分离整个 Valiant 层级**：$\mathsf{VF} \neq \mathsf{VBP} \neq \mathsf{VP} \neq \mathsf{VNP}$；
+   - **锁定矩阵乘法指数紧界**：**$\omega = 9/4$（$2.25$）**——不仅打破了长期停留在 $2.371\dots$ 附近的缓慢逼近，更同时宣称给出匹配下界 **$\omega \ge 9/4$**！
+   - **推进 Erdős–Rado 向日葵猜想（Sunflower Conjecture）指数界**。
+
+:::warning 严格学术状态声明（截至 2026 年 12 月）：🟣 Lean 4 检验 ≠ 已完成全面同行评审
+上述 2026 年 11 月的两组结果均附带了机器形式化验证（Anthropic 额外通过了 `nanoda` 独立内核校验），这大幅降低了内部逻辑跳步或算术笔误的概率。**然而，截至 2026 年 12 月，全面的人工同行评审仍在进行中**——学界正在逐条核验：（a）形式化定义与经典教科书定义（如变元规模、特征/扩域、非一致/一致与边界复杂度量词顺序）是否完全严丝合缝；（b）欧氏张量几何体系中上界算法构造与 $\omega \ge 9/4$ 匹配下界的全部边界条件是否零遗漏。本教材严格将其标注为 **🟣 2026 前沿**，不提前写作已完成同行评议定论的 🟢 结论。
+:::
+
+### 5.4 核心直觉、张量几何接口与两层不可逾越的边界
+
+1. **为什么代数世界能率先迎来破壁？**
+   算术电路与布尔电路之间存在根本的**刚性差异**：算术电路禁止一切任意的非线性比特操作（无法写 `if/else`、位与/移位、查表或利用 $\mathbb{F}_2$ 上 $x^2 = x$ 强行降次），每个门的演化都被**形式多项式度数**、**平坦-收缩分治（flatness-and-contraction）**以及**欧氏张量几何刚性（Euclidean tensor geometry rigidity）**死死约束！这些结构让下界证明得以绕开布尔世界里令无数大师折戟的 Razborov–Rudich 自然证明障碍（详见 M7）。想系统掌握上述张量秩、边界秩与欧氏张量几何的完整前置与推导，可直接跳转阅读本站点姐妹专题 **Course 01：《[欧氏与算术张量几何](../arithmetic-tensor-geometry/)》**。
+2. **绝不混淆：$\mathsf{VP} \neq \mathsf{VNP}$ 绝不能直接推出 $\mathsf{P} \neq \mathsf{NP}$！**
+   即便上述 $\mathsf{VP} \neq \mathsf{VNP}$ 与 Valiant 层级分离最终 100% 通过人类同行评审，它也**不能**直接推出布尔世界的 **$\mathsf{P} \neq \mathsf{NP}$**（也不能直接推出 $\mathsf{FP} \neq \mathsf{\#P}$ 或 $\mathsf{P} \neq \mathsf{PH}$）！原因直击本质：一个布尔算法在计算具体 $\{0,1\}$ 输入上的 $\operatorname{perm}(A) \bmod 2^k$ 或判定是否存在哈密顿圈时，**根本不必按照形式多项式的方式计算**——它可以借用除法、分支、模算术、数论恒等式、非线性位压缩等一切不在 $\mathsf{VP}$ 里的武器（正如 $\det(A)$ 靠高斯消元与行交换实现了 $O(n^3)$）。布尔世界的大分岔为何依然坚固如铁，正是 M7 要层层剖析的核心主题！
+
+**本章关键命题 2026 年 12 月状态总览**：
+
+| 命题 / 定理 | 所属领域 | 状态（2026.12） | 关键说明 |
+| :--- | :--- | :--- | :--- |
+| $\mathsf{BPP} \subseteq \mathsf{P/poly}$、$\mathsf{BPP} \subseteq \Sigma_2^p \cap \Pi_2^p$、SZ 引理、Valiant $\mathsf{\#P}$、Toda、JSV | 随机与计数基石 | 🟢 经典定论 | 本章均保留完整证明或严格路线图 |
+| $\mathsf{BPL} \subseteq \mathsf{DSPACE}(\log^{3/2} n / \sqrt{\log\log n})$、$\mathsf{SL} = \mathsf{L}$ | 空间去随机化 | 🟢 经典/顶会确认 | Nisan 1992 → Saks–Zhou 1999 → Reingold 2005 → Hoza 2021 |
+| $\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$ | 精确对数空间去随机化 | 🟣 2026 前沿 | OpenAI `openai/math` Item 103（Lean 形式化，人工审查中） |
+| $\mathsf{VP} \neq \mathsf{VNP}$（任意域）、$\mathsf{VF} \neq \mathsf{VBP} \neq \mathsf{VP} \neq \mathsf{VNP}$、$\omega = 9/4$ | 代数复杂性与张量几何 | 🟣 2026 前沿 | Anthropic（Lean 4 + `nanoda`）与 OpenAI RF #379（评审中） |
+| $\mathsf{P} \stackrel{?}{=} \mathsf{BPP}$、$\mathsf{NL} \stackrel{?}{=} \mathsf{L}$ | 时间去随机化与非确定性对数空间 | 🟡 严格开放 | 均不被 $\mathsf{L} = \mathsf{BPL}$ 直接推出 |
+| $\mathsf{P} \stackrel{?}{=} \mathsf{NP}$、$\mathsf{NP} \stackrel{?}{=} \mathsf{coNP}$ | 布尔世界核心猜想 | 🟡 严格开放 | 均不被 $\mathsf{VP} \neq \mathsf{VNP}$ 直接推出 |
+
+---
+
+## 6. AI 时代映射：配分函数墙、免归一化训练与推理随机性
 
 本节把本章的随机化、反浓度界与 $\mathsf{\#P}$ 计数理论映射到现代生成模型与推理系统。我们严格区分哪些是**已被证明的理论定理**，哪些是**启发式类比或经验观察**。
 
-### 5.1 能量模型（EBM）、扩散模型与自回归模型的“$\mathsf{\#P}$ 墙”
+### 6.1 能量模型（EBM）、扩散模型与自回归模型的“$\mathsf{\#P}$ 墙”
 
 :::ai-bridge 生成式建模如何面对（与绕开）配分函数 $Z(\theta)$
 - **严格定理**：一个未归一化的能量模型（Energy-Based Model, EBM）定义概率 $p_\theta(x) = \frac{e^{-E_\theta(x)}}{Z(\theta)}$，其中配分函数 $Z(\theta) = \sum_{x \in \mathcal{X}} e^{-E_\theta(x)}$。当 $\mathcal{X} = \{0,1\}^n$ 且 $E_\theta$ 是二体/局部能量（如 Ising 模型、受限玻尔兹曼机 RBM 或一般马尔可夫随机场 MRF）时，**精确计算配分函数 $Z(\theta)$、精确似然 $\log p_\theta(x)$ 以及一般贝叶斯网络的精确边际推断，都是 $\mathsf{\#P}$-完备/$\mathsf{\#P}$-难的**（如 Roth 1996；Dagum–Luby 1993；一般无结构 Ising 精确求 $Z$ 亦 $\mathsf{\#P}$-难）。这意味着“直接用最大似然梯度 $\nabla_\theta \log p_\theta(x) = -\nabla_\theta E_\theta(x) + \mathbb{E}_{p_\theta}[\nabla_\theta E_\theta]$ 精确训练 EBM”天然撞上了 $\mathsf{\#P}$ 墙！
@@ -569,7 +720,7 @@ $$
   2. **分数匹配与扩散模型（Score Matching & Diffusion）**：直接学习得分函数（score function）$s_\theta(x) = \nabla_x \log p_\theta(x) = -\nabla_x E_\theta(x) - \underbrace{\nabla_x \log Z(\theta)}_{= 0}$，求导动作当场**消灭了难以计算的归一化常数 $Z(\theta)$**！而加噪-去噪的扩散时间表 $\sigma_1 < \dots < \sigma_L$，在结构上与第 4.3 节的 Ising 退火链 $\beta_0 < \dots < \beta_L$ 高度相似（**启发式类比**：两者都通过插值一系列容易局部衔接的中间分布，避免在高维多峰分布中一步跳进死胡同；但连续深度神经网络学到的去噪分数通常不具备 Jerrum–Sinclair 那种可证明的多项式混合时间保证！）。
 :::
 
-### 5.2 随机性在深度学习与推理中的三重角色
+### 6.2 随机性在深度学习与推理中的三重角色
 
 :::ai-bridge 从严格定理到经验观察
 - **投机解码（Speculative Decoding，Leviathan et al. 2023 / Chen et al. 2023）——严格定理**：用一个快的小草稿模型 $q$ 提议 token $x \sim q$，再用大模型 $p$ 并行校验：以概率 $\min(1, p(x)/q(x))$ 接受 $x$；若拒绝，则从残差分布 $p'(y) = \frac{\max(0, p(y) - q(y))}{1 - \alpha}$（其中 $\alpha = \sum_y \min(p(y), q(y))$；若 $\alpha = 1$ 则 $p = q$ 永不拒绝）中重采样。总输出概率为 $\min(p(x), q(x)) + (1 - \alpha) \cdot \frac{\max(0, p(x) - q(x))}{1 - \alpha} = p(x)$——这是**零分布偏差的精确拒绝采样定理**，随机化在这里白白换来了数倍推理吞吐！
@@ -577,13 +728,13 @@ $$
 - **SGD 小批量噪声与 Dropout——经验/启发式观察为主**：虽然在特定简化凸/非凸模型下存在逃逸鞍点或隐式正则化的理论定理，但工程中将它们视作泛化神器与优化阻尼器，主要仍基于大规模经验观察，不能直接等同于 $\mathsf{BPP}$ 意义下的最坏情况复杂度加速。
 :::
 
-### 5.3 衔接 Module 5：通往 $\mathsf{IP} = \mathsf{PSPACE}$ 的跳板
+### 6.3 衔接 Module 5 与 Module 7：交互证明与证明障碍
 
-记住本章的 **Schwartz–Zippel 引理**！下一章的 **Sum-Check 协议**将把“核验一个 $2^n$ 项的指数级求和是否正确”变成一场 $n$ 轮的代数质询——弱验证者每一轮只需抽一个随机点 $r_i \in \mathbb{F}$ 代入低次一元多项式检查一致性，而保证强证明者绝不敢撒谎的**全部健全性（soundness）**，都直接建立在 $\Pr[\text{撒谎蒙混过关}] \le \frac{n d}{|\mathbb{F}|}$ 这记 Schwartz–Zippel 铁拳之上！
+记住本章的 **Schwartz–Zippel 引理**！下一章（M5）的 **Sum-Check 协议**将把“核验一个 $2^n$ 项的指数级求和是否正确”变成一场 $n$ 轮的代数质询——弱验证者每一轮只需抽一个随机点 $r_i \in \mathbb{F}$ 代入低次一元多项式检查一致性，而保证强证明者绝不敢撒谎的**全部健全性（soundness）**，都直接建立在 $\Pr[\text{撒谎蒙混过关}] \le \frac{n d}{|\mathbb{F}|}$ 这记 Schwartz–Zippel 铁拳之上！同时请带着 §5 的疑问继续前行：既然代数世界里算术刚性已推动 $\mathsf{VP}$ vs $\mathsf{VNP}$ 迎来重磅冲击，为什么布尔世界里的 $\mathsf{P}$ vs $\mathsf{NP}$ 依然寸步难行？这正是 M7（元复杂性与三大障碍）要为你彻底拆解的答案。
 
 ---
 
-## 6. 实验角：Schwartz–Zippel 完美匹配检验与 $\det$ vs $\operatorname{perm}$ 耗时对照
+## 7. 实验角：Schwartz–Zippel 完美匹配检验与 $\det$ vs $\operatorname{perm}$ 耗时对照
 
 下面这段纯 Python 3 脚本（零第三方依赖）做了两个小实验：（1）在素数域 $\mathbb{F}_{23}$ 上用 Edmonds 矩阵检验两个 $n = 10$ 二分图是否存在完美匹配，实测假零率是否稳居理论界 $n/p$ 之下；（2）对比高斯消元求 $\det$（$O(n^3)$）与 Ryser 容斥公式求 $\operatorname{perm}$（$O(n 2^n)$，推导见练习 Q4）在 $n = 10, 14, 18$ 时的实测耗时，并顺便验证 $\det(M) \equiv \operatorname{perm}(M) \pmod 2$！
 
@@ -678,7 +829,7 @@ for sz in (10, 14, 18):
 
 ---
 
-## 7. 分层练习
+## 8. 分层练习
 
 :::exercise Q1（基础 · 数值放大）$\mathsf{BPP}$ 误差放大的精确重复次数
 设某随机判定算法对每个输入单次运行答对的概率至少为 $0.51$（每次运行相互独立）。若我们采取独立重复 $k$ 次（$k$ 为奇数）后多数表决的策略，用 **Hoeffding 不等式**计算将错误概率严格压到 $\le 2^{-100}$ 所需的**最小奇数** $k$。如果改用第 1.2 节中对奇数 $k$ 多赚因子 $\frac{1}{2}$ 的自包含二项式上界，又能省下多少次运行？
@@ -820,7 +971,7 @@ $$
 $$
 **$2 \times 2$ 校验**：取 $A = \begin{pmatrix} a & b \\ c & d \end{pmatrix}$。四个子集给出 $0 - ac - bd + (a+b)(c+d) = ad + bc$，乘 $(-1)^2 = 1$ 恰为 $\operatorname{perm}(A)$。
 
-**$O(n 2^n)$ 算法**：若每次重新计算各行之和，枚举 $2^n$ 个子集总耗时为 $O(n^2 2^n)$。改用 **二进制反射 Gray 码**按顺序遍历子集（参见第 6 节代码 `gray = step ^ (step >> 1)`）：相邻两个子集 $S$ 永远只增加或删除**恰好一列** $j$！维护当前行和数组 `row_sums[0..n-1]`，每次只需对每行做一次加/减 `A[i][j]`（耗时 $O(n)$），再将 $n$ 个行和连乘（耗时 $O(n)$），累加即可。因此总算术运算量为 $O(n 2^n)$！（对于 $n = 20$，$n \cdot n! \approx 4.9 \times 10^{19}$ 不可想象，而 $n 2^n \approx 2.1 \times 10^7$ 不到一秒就能算完。）
+**$O(n 2^n)$ 算法**：若每次重新计算各行之和，枚举 $2^n$ 个子集总耗时为 $O(n^2 2^n)$。改用 **二进制反射 Gray 码**按顺序遍历子集（参见第 7 节代码 `gray = step ^ (step >> 1)`）：相邻两个子集 $S$ 永远只增加或删除**恰好一列** $j$！维护当前行和数组 `row_sums[0..n-1]`，每次只需对每行做一次加/减 `A[i][j]`（耗时 $O(n)$），再将 $n$ 个行和连乘（耗时 $O(n)$），累加即可。因此总算术运算量为 $O(n 2^n)$！（对于 $n = 20$，$n \cdot n! \approx 4.9 \times 10^{19}$ 不可想象，而 $n 2^n \approx 2.1 \times 10^7$ 不到一秒就能算完。）
 :::
 :::
 
@@ -870,5 +1021,59 @@ $$
   L \cdot N = O\!\left(\frac{L^3}{\varepsilon^2} \log \frac{L}{\delta}\right)!
   $$
   （若改用全变差距离 $\le \eta/4$ 的近似采样器，只需将随机容差减半为 $\eta/2$，常数增加 $4$ 倍，渐近阶完全不变。）不仅把 $1/\delta$ 指数压缩成 $\log(1/\delta)$，而且连对退火步数 $L$ 的幂次也从 $L^4$ 降到了 $L^3$！（即便只知道方差界，也可以把每步的 $O(\frac{L^2}{\varepsilon^2})$ 样本估计重复 $O(\log(L/\delta))$ 次取中位数，同样获得完全相同的 $O\bigl(\frac{L^3}{\varepsilon^2} \log \frac{L}{\delta}\bigr)$ 缩放！）
+:::
+:::
+
+:::exercise Q6（进阶 · 代数复杂性基石）特征 $2$ 域上的陷阱：为何“任意域上 $\mathsf{VP} \neq \mathsf{VNP}$”不能用积和式？
+给定矩阵 $A \in \mathbb{F}_2^{n \times n}$（以及符号矩阵 $X = (x_{ij})_{1 \le i,j \le n}$）：
+
+（1）严格证明在特征为 $2$ 的**任意**域 $\mathbb{F}$（特别包括 $\mathbb{F}_2$）上，$\operatorname{perm}(A) = \det(A)$ 对所有固定矩阵 $A \in \mathbb{F}^{n \times n}$ 成立，且作为形式多项式也有 $\operatorname{perm}_n(X) = \det_n(X) \in \mathbb{F}[X]$；据此论证为何 $\operatorname{perm}_n \in \mathsf{VBP}_{\mathbb{F}} \subseteq \mathsf{VP}_{\mathbb{F}}$，以及为什么在特征 $2$ 域上不能用积和式来证明 $\mathsf{VP}_{\mathbb{F}} \neq \mathsf{VNP}_{\mathbb{F}}$（除非 $\mathsf{VP}_{\mathbb{F}} = \mathsf{VNP}_{\mathbb{F}}$，否则 $\operatorname{perm}_n$ 在特征 $2$ 上甚至不是 $\mathsf{VNP}_{\mathbb{F}}$-完全的！）。
+
+（2）改用有向哈密顿圈多项式 $\mathrm{HC}_n(X) := \sum_{\sigma \in C_n} \prod_{i=1}^n x_{i,\sigma(i)}$（$C_n \subset S_n$ 为 $\{1,\dots,n\}$ 上全体 $(n-1)!$ 个单轮 $n$-循环，$n \ge 2$）。请严格证明 $\mathrm{HC}_n \in \mathsf{VNP}_{\mathbb{F}}$ 对**任意域 $\mathbb{F}$**（包括 $\mathbb{F}_2$）均成立；并给出 $n = 4$ 时的显式验证，说明 $\mathrm{HC}_4(X) \neq \det_4(X)$ 在 $\mathbb{F}_2[X]$ 上既不作为形式多项式相等，也不在所有 $\{0,1\}^{4 \times 4}$ 数值矩阵上相等。
+
+:::hint
+对于（1），在任意特征为 $2$ 的域中 $1 + 1 = 0 \implies -1 = 1$，因此每一个置换符号 $\operatorname{sgn}(\sigma) \in \{+1, -1\}$ 都等于 $1$！注意要说明为何 $\det_n$ 存在**无需除法**的多项式规模算术电路 / ABP（避免除以 $0$ 的漏洞）。对于（2），不要直接对邻接矩阵 $Y$ 求和去写“连通性”，改用**顶点访问顺序置换矩阵** $Z = (z_{i,t}) \in \{0,1\}^{n \times n}$（含义：“第 $t$ 步访问顶点 $i$”），并钉死 $z_{1,1} = 1$ 消除循环移位重复计数！
+:::
+
+:::solution
+**（1）特征 $2$ 域上的坍缩：$\operatorname{perm}_n = \det_n \in \mathsf{VBP}_{\mathbb{F}} \subseteq \mathsf{VP}_{\mathbb{F}}$**
+
+在任意特征为 $2$ 的域 $\mathbb{F}$（如 $\mathbb{F}_2$、$\mathbb{F}_{2^k}$ 或代数闭包 $\overline{\mathbb{F}}_2$）中，恒有 $1_{\mathbb{F}} + 1_{\mathbb{F}} = 0_{\mathbb{F}}$，移项得 $-1_{\mathbb{F}} = 1_{\mathbb{F}}$。于是对每一个置换 $\sigma \in S_n$，无论奇偶均有 $\operatorname{sgn}(\sigma) = 1_{\mathbb{F}}$。直接逐项比较 Leibniz 展开：
+$$
+\det_n(X) = \sum_{\sigma \in S_n} \underbrace{\operatorname{sgn}(\sigma)}_{= 1_{\mathbb{F}}} \prod_{i=1}^n x_{i,\sigma(i)} = \sum_{\sigma \in S_n} \prod_{i=1}^n x_{i,\sigma(i)} = \operatorname{perm}_n(X) \in \mathbb{F}[x_{11}, \dots, x_{nn}].
+$$
+这不仅对每个固定数值矩阵 $A \in \mathbb{F}^{n \times n}$ 给出 $\operatorname{perm}(A) = \det(A)$（特别在 $\mathbb{F}_2$ 上就是 $\operatorname{perm}(A) \equiv \det(A) \pmod 2$），而且是**形式多项式恒等**！
+
+接下来确认成员关系：不能粗略地“直接套用高斯消元”，因为高斯消元含除法与条件分支，不属于纯 $+$、$\times$ 算术电路。正确依据是 **Mahajan–Vinay（1997）**的组合 ABP 构造（基于 clow sequence 容斥抵消，仅使用 $+$、$\times$ 与常数 $\{0, 1, -1\}$，**完全不含除法**，在任意交换环上均严格计算 $\det_n(X)$），它给出了规模 $O(n^4)$ 的代数分支程序！因此在特征为 $2$ 的任意域 $\mathbb{F}$ 上：
+$$
+\operatorname{perm}_n(X) = \det_n(X) \in \mathsf{VBP}_{\mathbb{F}} \subseteq \mathsf{VP}_{\mathbb{F}}.
+$$
+**为何不能用积和式分离特征 $2$ 上的 $\mathsf{VP}$ 与 $\mathsf{VNP}$？** 显然 $\operatorname{perm}_n$ 在特征 $2$ 上具有多项式规模算术电路（根本不可能有超多项式下界！）。不仅如此，假设 $\operatorname{perm}_n$ 在特征 $2$ 域上仍是 $\mathsf{VNP}_{\mathbb{F}}$-完全的（在 $p$-投影下）：由于任意 $f \in \mathsf{VNP}_{\mathbb{F}}$ 都可 $p$-投影到 $\operatorname{perm}_{q(n)} \in \mathsf{VBP}_{\mathbb{F}}$，而 $\mathsf{VBP}_{\mathbb{F}}$ 与 $\mathsf{VP}_{\mathbb{F}}$ 对 $p$-投影封闭，这将立刻推出 $\mathsf{VNP}_{\mathbb{F}} \subseteq \mathsf{VBP}_{\mathbb{F}} \subseteq \mathsf{VP}_{\mathbb{F}}$，即 $\mathsf{VP}_{\mathbb{F}} = \mathsf{VNP}_{\mathbb{F}}$！因此只要相信 $\mathsf{VP}_{\mathbb{F}} \neq \mathsf{VNP}_{\mathbb{F}}$，$\operatorname{perm}_n$ 在特征 $2$ 域上绝不是 $\mathsf{VNP}_{\mathbb{F}}$-完全的，证明“**任意域**上 $\mathsf{VP}_{\mathbb{F}} \neq \mathsf{VNP}_{\mathbb{F}}$”时必须另选一个在特征 $2$ 上依然坚挺的完全多项式。
+
+**（2）$\mathrm{HC}_n \in \mathsf{VNP}_{\mathbb{F}}$ 的任意域验证与 $n = 4$ 反例**
+
+借用 §5.2 的置换矩阵示性函数，对 $n^2$ 个布尔辅助变元 $Z = (z_{i,t})_{i,t \in [n]}$ 定义
+$$
+\chi_{\mathrm{perm}}(Z) := \prod_{i=1}^n \left(\sum_{t=1}^n z_{i,t} \prod_{s \neq t} (1 - z_{i,s})\right) \cdot \prod_{t=1}^n \left(\sum_{i=1}^n z_{i,t} \prod_{j \neq i} (1 - z_{j,t})\right).
+$$
+（它只使用 $+$、$\times$ 与常数 $1, -1$，在任意域上对 $Z \in \{0,1\}^{n \times n}$ 精确判定 $Z$ 是否为每行每列恰含一个 $1$ 的置换矩阵。）对于 $n \ge 2$，约定下标 $t + 1$ 按模 $n$ 理解（即 $n + 1 \equiv 1$），定义
+$$
+h_n(X, Z) := \chi_{\mathrm{perm}}(Z) \cdot z_{1,1} \cdot \prod_{t=1}^n \left(\sum_{i=1}^n \sum_{j=1}^n z_{i,t} z_{j,t+1} x_{i,j}\right).
+$$
+逐项核验求和 $\sum_{Z \in \{0,1\}^{n \times n}} h_n(X, Z)$：
+1. 若 $Z$ 不是置换矩阵或 $z_{1,1} = 0$，则 $\chi_{\mathrm{perm}}(Z) \cdot z_{1,1} = 0$，该项归零。
+2. 若 $Z$ 是满足 $z_{1,1} = 1$ 的置换矩阵，它唯一对应一个满足 $\pi(1) = 1$ 的双射 $\pi : [n] \to [n]$（即 $z_{i,t} = \mathbf{1}[i = \pi(t)]$）。这恰好与全体单轮 $n$-循环 $C_n$ 构成**一一对应**：每个 $n$-循环 $\sigma \in C_n$ 唯一确定序列 $\pi(t) = \sigma^{t-1}(1)$（因单轮长 $n$，故 $\pi(1),\dots,\pi(n)$ 互异且 $\sigma(\pi(t)) = \pi(t+1)$）；反之每个满足 $\pi(1) = 1$ 的双射也唯一定义单轮 $n$-循环 $\pi(1) \to \pi(2) \to \dots \to \pi(n) \to \pi(1)$。钉死 $z_{1,1} = 1$ 恰好消除了同一圈的 $n$ 次循环移位重复计数，不重不漏恰得 $(n-1)!$ 项！
+3. 对上述合法 $Z$，内层双重求和在每一步 $t$ 仅剩 $(i, j) = (\pi(t), \pi(t+1))$ 一项为 $x_{\pi(t), \pi(t+1)}$，故连乘积恰等于 $\prod_{t=1}^n x_{\pi(t), \pi(t+1)} = \prod_{i=1}^n x_{i, \sigma(i)}$。
+4. 规模与次数：$\chi_{\mathrm{perm}}(Z)$ 的算术电路规模为 $O(n^3)$、形式次数为 $2n^2$；后部连乘规模 $O(n^3)$、形式次数 $3n$。总规模 $O(n^3)$、形式次数 $2n^2 + 3n + 1 = O(n^2)$，且**全程不含任何除法或特征假设**，故 $h_n \in \mathsf{VP}_{\mathbb{F}}$，从而 $\mathrm{HC}_n(X) = \sum_{Z \in \{0,1\}^{n^2}} h_n(X, Z) \in \mathsf{VNP}_{\mathbb{F}}$ 对**任意域** $\mathbb{F}$ 成立！
+
+**$n = 4$ 显式验证（$\mathrm{HC}_4 \neq \det_4$ over $\mathbb{F}_2$）**：
+- 在形式多项式环 $\mathbb{F}_2[X]$ 中，$\det_4(X) = \operatorname{perm}_4(X)$ 含全部 $4! = 24$ 个置换单项式，例如主对角项 $x_{11} x_{22} x_{33} x_{44}$（四个自环）以及双对换项 $x_{12} x_{21} x_{34} x_{43}$（两个不交 $2$-圈）；而 $\mathrm{HC}_4(X)$ 仅含 $(4 - 1)! = 6$ 个单轮 $4$-圈单项式，上述单项式系数均为 $0$，故作为形式多项式 $\mathrm{HC}_4(X) \neq \det_4(X)$。
+- 即使作为数值函数，取无自环的双 $2$-圈矩阵（或直接取单位阵 $I_4$ 亦然）：
+  $$
+  A = \begin{pmatrix} 0 & 1 & 0 & 0 \\ 1 & 0 & 0 & 0 \\ 0 & 0 & 0 & 1 \\ 0 & 0 & 1 & 0 \end{pmatrix} \in \mathbb{F}_2^{4 \times 4}.
+  $$
+  其对应有向图恰由两个互不连通的 $2$-圈组成（$1 \leftrightarrow 2$ 与 $3 \leftrightarrow 4$），不含任何哈密顿 $4$-圈，因此 $\mathrm{HC}_4(A) = 0$；但唯一非零置换项为偶置换 $\sigma = (1\;2)(3\;4)$，故 $\det_4(A) = \operatorname{perm}_4(A) = 1 \neq 0$（同样，取 $I_4$ 也有 $\det_4(I_4) = 1 \neq 0 = \mathrm{HC}_4(I_4)$）。
+
+正是因为 $\mathrm{HC}_n$ 不依赖 $\operatorname{sgn}(\sigma)$ 的正负区分且在任意域（含特征 $2$）上均保持 $\mathsf{VNP}_{\mathbb{F}}$-完全（Valiant 1979；Bürgisser 2000），2026 年 11 月 Anthropic 的全特征域证明才得以通过 $\mathrm{HC}_n$（并在特征 $\neq 2$ 时同时涵盖 $\operatorname{perm}_n$）将 $\mathsf{VP}_{\mathbb{F}} \neq \mathsf{VNP}_{\mathbb{F}}$ 推广至**每一个域**。
 :::
 :::

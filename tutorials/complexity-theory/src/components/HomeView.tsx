@@ -5,15 +5,20 @@ import {
   CheckCircle2,
   Compass,
   Cpu,
+  ExternalLink,
   Layers,
   Map as MapIcon,
+  Zap,
 } from 'lucide-react';
 import {
+  BREAKTHROUGHS_2026,
+  EPISTEMIC_TIERS,
   GUIDES,
   MODULE_MAP,
   MODULES,
   PARADIGM_SHIFTS,
   RESTRUCTURING_MATRIX,
+  type EpistemicStatus,
 } from '../data/course';
 import type { ActiveRoute } from './Sidebar';
 
@@ -48,14 +53,14 @@ function DependencyDag({
             className="text-[11px] font-semibold uppercase tracking-[0.08em]"
             style={{ color: 'var(--accent-indigo)' }}
           >
-            课程依赖图 · 点击节点直达模块
+            2026 版课程依赖图 · 点击节点直达模块
           </span>
           <h3 className="font-editorial text-[1.25rem] font-bold m-0 mt-0.5">
             九大模块知识演进拓扑（M0 – M8）
           </h3>
         </div>
         <div className="text-[0.8rem]" style={{ color: 'var(--text-secondary)' }}>
-          悬停节点查看依赖与证明原语
+          悬停节点查看前置依赖与 2026 前沿焦点
         </div>
       </div>
 
@@ -86,7 +91,6 @@ function DependencyDag({
             </marker>
           </defs>
 
-          {/* Subtle edges */}
           {edges.map(({ from, to }) => {
             const a = MODULE_MAP[from].dagPos;
             const b = MODULE_MAP[to].dagPos;
@@ -108,10 +112,9 @@ function DependencyDag({
             );
           })}
 
-          {/* Nodes */}
           {MODULES.map((m) => {
             const { x, y } = m.dagPos;
-            const w = 290;
+            const w = 300;
             const h = 62;
             const isDone = completed.has(m.id);
             const isHighlighted =
@@ -165,13 +168,7 @@ function DependencyDag({
                   {m.code}
                   {isDone ? ' · 已完成' : ''}
                 </text>
-                <text
-                  x={14}
-                  y={45}
-                  fontSize="13.5"
-                  fontWeight="650"
-                  fill="var(--text-ink)"
-                >
+                <text x={14} y={45} fontSize="13.2" fontWeight="650" fill="var(--text-ink)">
                   {m.shortTitle}
                 </text>
               </g>
@@ -180,7 +177,6 @@ function DependencyDag({
         </svg>
       </div>
 
-      {/* Live node preview bar */}
       <div
         className="mt-4 rounded-xl px-4 py-3 border text-[0.86rem] min-h-[58px] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
         style={{
@@ -216,11 +212,155 @@ function DependencyDag({
           </>
         ) : (
           <div style={{ color: 'var(--text-secondary)' }}>
-            提示：将鼠标悬停在任意模块节点上查看其前置依赖与 AI 理论焦点；点击即可直接进入完整讲义与交互实验台。
+            提示：将鼠标悬停在任意模块节点上查看其前置依赖与 2026 前沿焦点；点击即可直接进入完整讲义与交互实验台。
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+function Breakthroughs2026Board({ onNavigate }: { onNavigate: (r: ActiveRoute) => void }) {
+  const [filter, setFilter] = useState<EpistemicStatus | 'all'>('all');
+  const items =
+    filter === 'all'
+      ? BREAKTHROUGHS_2026
+      : BREAKTHROUGHS_2026.filter((b) => b.tier === filter);
+
+  const toneStyles = {
+    teal: { fg: 'var(--accent-teal)', bg: 'var(--accent-teal-soft)' },
+    indigo: { fg: 'var(--accent-indigo)', bg: 'var(--accent-indigo-soft)' },
+    plum: { fg: 'var(--accent-plum)', bg: 'var(--accent-plum-soft)' },
+    amber: { fg: 'var(--accent-amber)', bg: 'var(--accent-amber-soft)' },
+  };
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div>
+          <span
+            className="text-[11px] font-semibold uppercase tracking-[0.08em] inline-flex items-center gap-1.5"
+            style={{ color: 'var(--accent-plum)' }}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            2025–2026 复杂性理论大地震 · 截至 2026 年 12 月真实版图
+          </span>
+          <h2 className="font-editorial text-[1.65rem] font-bold m-0 mt-1">
+            哪些承重墙倒了，哪些仍严密封锁？（四级确定性标尺）
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className="px-2.5 py-1 rounded-full text-[11.5px] font-medium border cursor-pointer"
+            style={{
+              backgroundColor: filter === 'all' ? 'var(--accent-indigo)' : 'var(--bg-surface)',
+              borderColor: filter === 'all' ? 'var(--accent-indigo)' : 'var(--border-strong)',
+              color: filter === 'all' ? '#fff' : 'var(--text-secondary)',
+            }}
+          >
+            全部 ({BREAKTHROUGHS_2026.length})
+          </button>
+          {(Object.keys(EPISTEMIC_TIERS) as EpistemicStatus[]).map((tier) => {
+            const info = EPISTEMIC_TIERS[tier];
+            const active = filter === tier;
+            const st = toneStyles[info.tone];
+            return (
+              <button
+                key={tier}
+                type="button"
+                onClick={() => setFilter(tier)}
+                className="px-2.5 py-1 rounded-full text-[11.5px] font-medium border cursor-pointer"
+                style={{
+                  backgroundColor: active ? st.bg : 'var(--bg-surface)',
+                  borderColor: active ? st.fg : 'var(--border-hairline)',
+                  color: active ? st.fg : 'var(--text-secondary)',
+                }}
+              >
+                {info.badge} {info.label.split(' ')[0]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Legend bar */}
+      <div
+        className="rounded-xl px-4 py-2.5 border flex flex-wrap gap-x-5 gap-y-1.5 text-[0.79rem]"
+        style={{
+          backgroundColor: 'var(--bg-muted)',
+          borderColor: 'var(--border-hairline)',
+          color: 'var(--text-secondary)',
+        }}
+      >
+        {(Object.keys(EPISTEMIC_TIERS) as EpistemicStatus[]).map((tier) => {
+          const info = EPISTEMIC_TIERS[tier];
+          return (
+            <span key={tier}>
+              <strong>{info.badge}</strong> {info.label}
+            </span>
+          );
+        })}
+      </div>
+
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {items.map((item) => {
+          const info = EPISTEMIC_TIERS[item.tier];
+          const st = toneStyles[info.tone];
+          const mod = MODULE_MAP[item.moduleId];
+          return (
+            <div
+              key={item.id}
+              className="rounded-2xl border p-4 flex flex-col justify-between gap-3"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                borderLeftWidth: '3.5px',
+                borderLeftColor: st.fg,
+              }}
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    style={{ backgroundColor: st.bg, color: st.fg }}
+                  >
+                    {info.badge} {info.label}
+                  </span>
+                </div>
+                <h3 className="font-editorial text-[1rem] font-bold m-0 leading-snug">
+                  {item.topic}
+                </h3>
+                <p className="text-[0.78rem] m-0" style={{ color: 'var(--text-tertiary)' }}>
+                  2024 旧态：{item.before2025}
+                </p>
+                <p className="text-[0.83rem] m-0 leading-relaxed" style={{ color: 'var(--text-ink)' }}>
+                  {item.status2026}
+                </p>
+                <p className="text-[0.78rem] m-0 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  机制：{item.mechanism}
+                </p>
+              </div>
+              <div className="pt-1 flex items-center justify-between border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+                <span className="font-mono-code text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
+                  深入剖析：{mod?.code}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ kind: 'module', id: item.moduleId })}
+                  className="text-[0.78rem] font-semibold inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
+                  style={{ color: st.fg }}
+                >
+                  跳转至 {mod?.shortTitle} <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -231,11 +371,14 @@ export function HomeView({
   completed: Set<string>;
   onNavigate: (r: ActiveRoute) => void;
 }) {
+  const totalViz = MODULES.reduce((acc, m) => acc + m.vizIds.length, 0);
+
   return (
-    <div className="max-w-[1040px] mx-auto px-5 sm:px-8 py-8 sm:py-12 space-y-12">
+    <div className="max-w-[1060px] mx-auto px-5 sm:px-8 py-8 sm:py-12 space-y-12">
       {/* Editorial Hero */}
       <header className="space-y-5">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[0.78rem] font-medium"
+        <div
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[0.78rem] font-medium"
           style={{
             backgroundColor: 'var(--accent-indigo-soft)',
             borderColor: 'color-mix(in srgb, var(--accent-indigo) 25%, transparent)',
@@ -243,7 +386,7 @@ export function HomeView({
           }}
         >
           <Cpu className="w-3.5 h-3.5" />
-          <span>TCS × AI 时代完全重构课程 · 9 模块 · 23 交互实验</span>
+          <span>2026.12 知识脉络完全重构版 · 9 模块 · {totalViz} 交互实验</span>
         </div>
 
         <h1
@@ -254,10 +397,10 @@ export function HomeView({
         </h1>
 
         <p
-          className="text-[1.06rem] sm:text-[1.14rem] leading-[1.78] max-w-[70ch] m-0"
+          className="text-[1.06rem] sm:text-[1.14rem] leading-[1.78] max-w-[74ch] m-0"
           style={{ color: 'var(--text-secondary)' }}
         >
-          以<strong>严谨现代理论计算机科学（TCS）</strong>为骨架，以 <strong>AI 时代的核心计算边界</strong>（验证-生成不对称、Transformer/SSM 并行深度与 CoT、Attention 二次墙、双高效交互监督、统计-计算鸿沟、压缩即智能的 <span className="font-editorial italic">K<sup>t</sup></span> 界限）为指南针重构的系统交互式课程。每个承重墙定理均配有完整分步证明、可交互实验台与前沿论文映射。
+          站在 <strong>2026 年底的历史转折点</strong>重写复杂性理论体系：不仅用严谨 TCS 工具剖析 AI 架构与监督极限（Transformer/CoT、OV 下的 Attention 相变、无条件通信墙、双高效辩论、SQ 下界与 <span className="font-editorial italic">K<sup>t</sup></span> 压缩界），更全面重构 2025–2026 大地震后的学科脉络——涵盖 <strong>Williams 平方根空间模拟</strong>、<strong>ETH/SETH 与 3SUM/APSP 证伪</strong>、<strong>代数 <span className="font-mono-code">VP ≠ VNP</span> 与 <span className="font-editorial italic">ω</span> = 9/4 分岔</strong>、<strong>UGC 与 <span className="font-mono-code">L = RL = BPL</span></strong>、以及<strong>结构化格银河系量子算法与 Lean 4 证明审计</strong>。
         </p>
 
         <div className="flex flex-wrap gap-3 pt-1">
@@ -272,16 +415,16 @@ export function HomeView({
           </button>
           <button
             type="button"
-            onClick={() => onNavigate({ kind: 'guide', id: 'proof-toolkit' })}
+            onClick={() => onNavigate({ kind: 'module', id: 'm03' })}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border font-medium text-[0.9rem] cursor-pointer hover:opacity-85 transition-opacity"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-strong)',
-              color: 'var(--text-ink)',
+              backgroundColor: 'var(--accent-plum-soft)',
+              borderColor: 'color-mix(in srgb, var(--accent-plum) 30%, transparent)',
+              color: 'var(--accent-plum)',
             }}
           >
-            <Compass className="w-4 h-4" />
-            7 大证明原语手册
+            <Zap className="w-4 h-4" />
+            直击 M3：ETH/3SUM/APSP 坍塌与 OV 孤堡
           </button>
           <button
             type="button"
@@ -294,10 +437,47 @@ export function HomeView({
             }}
           >
             <MapIcon className="w-4 h-4" />
-            复杂性类全景图谱
+            2026 复杂性类红绿灯图谱
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate({ kind: 'guide', id: 'proof-toolkit' })}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border font-medium text-[0.9rem] cursor-pointer hover:opacity-85 transition-opacity"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-ink)',
+            }}
+          >
+            <Compass className="w-4 h-4" />
+            7 大原语与 Lean 审校
           </button>
         </div>
+
+        {/* Cross-link banner to Course 01 */}
+        <div
+          className="rounded-xl px-4 py-3 border text-[0.84rem] flex flex-wrap items-center justify-between gap-2"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <span>
+            姐妹专题联动：代数复杂性（<code className="font-mono-code">VP ≠ VNP</code>、<span className="font-editorial italic">ω</span> = 9/4 与欧氏张量几何）的完整前置与推导详见同站 Course 01。
+          </span>
+          <a
+            href="../arithmetic-tensor-geometry/"
+            className="inline-flex items-center gap-1 font-semibold hover:opacity-80"
+            style={{ color: 'var(--accent-teal)' }}
+          >
+            前往《欧氏与算术张量几何》 <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </header>
+
+      {/* 2025-2026 Breakthroughs Board */}
+      <Breakthroughs2026Board onNavigate={onNavigate} />
 
       {/* Interactive DAG */}
       <DependencyDag completed={completed} onNavigate={onNavigate} />
@@ -309,10 +489,10 @@ export function HomeView({
             className="text-[11px] font-semibold uppercase tracking-[0.08em]"
             style={{ color: 'var(--accent-teal)' }}
           >
-            第一性原理诊断
+            2026 第一性原理诊断
           </span>
           <h2 className="font-editorial text-[1.65rem] font-bold m-0 mt-1">
-            AI 出现之后，复杂性理论重构的 6 个维度
+            为什么必须重写知识脉络？6 大范式转移
           </h2>
         </div>
 
@@ -326,16 +506,28 @@ export function HomeView({
           <table className="w-full border-collapse text-[0.9rem] leading-relaxed">
             <thead>
               <tr style={{ backgroundColor: 'var(--bg-muted)' }}>
-                <th className="text-left px-4 py-3 border-b font-semibold whitespace-nowrap" style={{ borderColor: 'var(--border-hairline)' }}>
+                <th
+                  className="text-left px-4 py-3 border-b font-semibold whitespace-nowrap"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
                   维度
                 </th>
-                <th className="text-left px-4 py-3 border-b font-semibold" style={{ borderColor: 'var(--border-hairline)' }}>
-                  传统教材隐含前提
+                <th
+                  className="text-left px-4 py-3 border-b font-semibold"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  2024 及以前旧叙事
                 </th>
-                <th className="text-left px-4 py-3 border-b font-semibold" style={{ borderColor: 'var(--border-hairline)' }}>
-                  AI 时代的真实图景
+                <th
+                  className="text-left px-4 py-3 border-b font-semibold"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
+                  2026 年底真实图景
                 </th>
-                <th className="text-left px-4 py-3 border-b font-semibold" style={{ borderColor: 'var(--border-hairline)' }}>
+                <th
+                  className="text-left px-4 py-3 border-b font-semibold"
+                  style={{ borderColor: 'var(--border-hairline)' }}
+                >
                   本课程重构策略
                 </th>
               </tr>
@@ -381,7 +573,7 @@ export function HomeView({
             取舍原则
           </span>
           <h2 className="font-editorial text-[1.65rem] font-bold m-0 mt-1">
-            删减 / 压缩 / 提拔 / 新增矩阵
+            删减 / 压缩 / 提拔 / 2025–2026 新增矩阵
           </h2>
         </div>
 
@@ -505,7 +697,7 @@ export function HomeView({
             配套参考手册
           </span>
           <h2 className="font-editorial text-[1.65rem] font-bold m-0 mt-1">
-            随查工具箱与前沿文献路线
+            随查工具箱与 2026 前沿文献路线
           </h2>
         </div>
 

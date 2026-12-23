@@ -96,6 +96,16 @@ Levin 给出了一个极具洞察力的修正——只需允许在时间上取�
 | **Minicrypt** | 是 | 是 | 是 | 否 | 对称密码/PRG/PRF 存在；足以证 PAC 下界与水印 |
 | **Cryptomania** | 是 | 是 | 是 | 是 | RSA/LWE/FHE/PKE 存在；现实世界最可能所在 |
 
+:::insight 2026 量子扩展：Quantum Pessiland（Chen, Morimae & Yamakawa, 2026.08，🔵）
+截至 2026 年 12 月，**经典 Pessiland**（平均困难的 $\mathsf{DistNP}$ 存在，但经典单向函数 OWF 不存在）在现实无神谕模型下**依然严格开放（🟡）**。
+
+不过，在**量子密码学**领域，Boyang Chen、Tomoyuki Morimae 与 Takashi Yamakawa 于 2026 年 8 月（`arXiv:2608.29493`，🔵 标准人类学术论文）将 Impagliazzo 的五世界地图拓展到了量子时代，构造了相对神谕的 **Quantum Pessiland** 世界：
+- **量子神谕世界**：相对于某个量子神谕，$\mathsf{UP} \cap \mathsf{coUP}$ 对带量子建议（quantum advice）的多项式时间量子算法依然**平均困难**，但**辅助输入 EFI 对（auxiliary-input EFI pairs）不存在**。由于 EFI 对等价于量子比特承诺，是几乎所有量子密码原语的最小基石，这意味着该宇宙里几乎无法建立任何量子密码学。
+- **经典神谕世界**：论文同时构造了一个经典神谕，相对其 $\mathsf{UP} \cap \mathsf{coUP}$ 对带量子建议的量子算法平均困难，却不存在经典安全的辅助输入单向谜题（auxiliary-input OWPuzzs），且采样无量子优势（$\mathsf{SampBQP} = \mathsf{SampBPP}$）。
+
+必须严守的边界：这两项均为**相对神谕（relativizing）**分离结果，它们严格排除了“仅凭黑盒/相对化归约就能从平均困难性推出量子密码原语”的路径；而在**非相对化**的真实计算宇宙中，Quantum Pessiland 与经典 Pessiland 是否存在一样，依然开放（🟡）。
+:::
+
 :::ai-bridge 深度学习是让我们住在 Heuristica 吗？
 **务必谨慎辨析！** 一个在 AI 社区非常流行的直觉是：“既然 $\mathsf{NP}$-难的损失优化和推理在实际任务上经常被 SGD 和 Transformer 轻松拿下，那我们是不是活在 Heuristica？”
 
@@ -266,6 +276,18 @@ $$
 2. **从最坏情况格难题到平均情况的归约**：Regev (2005, STOC; 2009, JACM) 证明了一个轰动学界的定理——只要 $\alpha q > 2\sqrt{n}$，存在一个从**最坏情况**高维格（lattice）近似问题（如 $\mathrm{GapSVP}_\gamma$ 与 $\mathrm{SIVP}_\gamma$，$\gamma = \tilde{O}(n/\alpha)$）到平均情况 LWE 的**量子多项式时间归约**。（后续 Peikert 2009 以及 Brakerski–Langlois–Peikert–Regev–Stehlé 2013 在相应参数区间下进一步建立了经典归约。）这意味着，你不是在赌“某一组随机线性方程碰巧很难”，而是在赌**所有 $n$ 维格中最难的几何问题都很难**。
 3. **天生的“带噪回归”外壳**：把 $a_i$ 看作特征向量、$s$ 看作权重、$b_i$ 看作标签、$e_i$ 看作观测噪声，LWE 的数学形式**本来就是一个监督学习问题**！它不仅构筑了后量子公钥加密（如 NIST 标准 ML-KEM / Kyber）和全同态加密的基石，还直接成为第 3 节证明神经网络不可学习性与第 5 节构造白盒不可检测后门的核心武器。
 
+:::warning 2026.11 结构化格银河系量子算法对 LWE 与本模块结论的真实影响
+2026 年 11 月 30 日，Anthropic 发布了内部 Claude 研究模型发现的 **283 页**主论文 *"Galactic quasi-polynomial quantum algorithms for integral and module lattices"* 及配套 **Lean 4** 形式化（`formal-math` 仓库，**🟣 附 Lean 4 机器形式化，全面人工同行评审进行中**）。该工作针对**有界秩结构化格（Ideal / Module Lattices）**——即环次数为 $n$、模秩 $k$ 受限（如 $k \le \operatorname{polylog} n$）的代数结构格——上的近似 SVP/SIVP/CVP、随机搜索 **Module-LWE** 以及 NTRU 秩一子模恢复问题，给出了准多项式时间量子算法，渐近复杂度为
+$$
+2^{O((k^4 + k^2 \log n)^2)}.
+$$
+这一理论消息曾引发业界剧烈讨论，但在本课程里必须冷静划清**三条不可逾越的底线**（绝不制造恐慌或概念混淆）：
+
+1. **只针对结构化格，完全不波及一般无结构 LWE / CLWE**：该算法深度依赖理想格与模格的代数环/模结构（针对 **Ideal / Module-LWE**），**并非**本节刚刚定义的**一般无结构 LWE（General LWE）**，也**不是** §3.2 与 §5.1 使用的**连续 LWE（CLWE）**。因此，一般无结构 LWE 截至 2026 年 12 月依然是严格开放的密码学硬度猜想（🟡），基于一般 LWE / CLWE 证明的浅层神经网络不可学习定理与 GKVZ（FOCS 2022）白盒 RFF/ReLU 后门构造**完全不受影响**！
+2. **极端“银河系算法”，不威胁现实 NIST 后量子标准**：即便针对结构化格，经独立召集的密码学应急评审组（**CIRG**）以及基础热力学极限（**Landauer** 擦除界与 **Margolus–Levitin** 量子门速率界）联合评估，该算法属于极其典型的**银河系算法（Galactic Algorithm）**——在实用安全参数下所需格维数超过 $2^{10400}$、物理能量与时间开销远超宇宙尺度，**不威胁现实部署的 NIST ML-KEM（FIPS 203）与 ML-DSA（FIPS 204）安全性**（详细量子复杂性与热力学评估见 Module 8）。
+3. **与 2026.10 ETH 证伪的统一边界**：同样地，2026 年 10 月由 OpenAI 与 Anthropic 双独立发布 Lean 4 形式化、并由 Noam Mazor 与 Rafael Pass（2026.11，ECCC TR26-347）给出初等 GIR 人类证明的 **ETH 证伪（🔵）**，所给出的也是极端银河系级的 $2^{o(n)}$ 最坏情况 3-SAT 算法。它**既不推翻 $\mathsf{P} \neq \mathsf{NP}$，也不破坏单向函数（OWF）、PRG 或 PRF**，因此本模块 §3.1 的 PRF 不可 PAC 学习下界与 §5.2 的 CGZ 无损不可检测水印**全部稳如磐石**！
+:::
+
 ---
 
 ## 3. 密码学硬度 = 机器学习的根本下界
@@ -330,7 +352,7 @@ $$
 1. **Kearns–Valiant（1994，JACM）**：这是学习理论史上里程碑式的定理。他们证明，在标准公钥密码学假设（如 RSA 求逆、分解 Blum 整数或判定二次剩余的困难性）下，以下看似相当朴素的概念类在**分布无关（distribution-free）**PAC 框架下都不可高效学习（甚至允许非恰当学习）：
    - 多项式规模的**布尔公式**（$\mathsf{NC}^1$）；
    - **确定性有限自动机**（DFA）；
-   - **常数深度阈值电路**（$\mathsf{TC}^0$ 的低深度子类，注意 Module 3 已指出这正是现代 Transformer 的近亲电路类！）。
+   - **常数深度阈值电路**（$\mathsf{TC}^0$ 的低深度子类，注意 Module 2 已指出这正是现代 Transformer 的近亲电路类！）。
 2. **Naor–Reingold（1997/2004，JACM）**：在 DDH 或分解假设下，甚至**常数深度 $\mathsf{TC}^0$ 阈值电路本身就能实现安全 PRF**！结合我们刚刚证明的定理，这把不可学习性直接推到了最友好的**均匀输入分布**下。
 3. **从 LWE / 连续 LWE 到现代连续神经网络**：近年来，理论机器学习界借力 Regev 的 LWE 及其连续版本 **Continuous LWE（CLWE，由 Bruna–Regev–Song–Tang 于 STOC 2021 提出）**，把格密码硬度直接翻译进了高斯输入、实值连续权重与梯度学习的原生领地：
    - **混合高斯密度估计**（Bruna–Regev–Song–Tang, STOC 2021）：证明在高维无强可分假设下，学习高斯混合模型（几何上形如垂直于秘密方向的“平行薄饼 / parallel pancakes”）可从最坏情况格难题经量子归约得到密码学硬度。
@@ -683,6 +705,12 @@ Miranda Christ、Sam Gunn 与 Or Zamir 在 COLT 2024 论文 *Undetectable Waterm
 
 :::warning 严谨边界：理论完美 vs 现实攻击鲁棒性
 必须如实指出：基础版 CGZ (2024) 构造的强项是**无损不可检测性**与**无前缀碰撞下的精确检测**（即便原模型只给很低的局部熵，只要总熵跨过阈值即可）。然而，当敌手对生成文本进行**截断、删除前导前缀 $r$、局部替换词语或大幅度改写（paraphrasing）**时，前缀 $r$ 与位置索引 $t$ 的同步会被打断，导致基础 PRF 水印失效。论文也讨论了对一定比例替换/删除的局部鲁棒改进，而面向强语义改写攻击的“不可检测 + 高鲁棒”水印（例如结合伪随机纠错码 PRC 与语义级嵌入），正是当前密码学与 AI 安全的前沿热点。
+:::
+
+:::warning 2026.11–12 边界复核：本节两大 AI 安全构造是否受量子格算法或 ETH 证伪影响？
+结论是**均不受影响**（详见 §2.3 边界框与 Module 8 量子热力学评估）：
+- **GKVZ (FOCS 2022) 白盒不可检测后门**依赖的是无代数环结构的**连续 LWE（CLWE）**与一般最坏情况格难题，并非 2026.11 Anthropic 银河系量子算法（🟣 审校中，复杂度 $2^{O((k^4+k^2\log n)^2)}$、实用参数需维数 $> 2^{10400}$）所针对的有界秩 **Ideal / Module-LWE**；即使对结构化格，该算法在 CIRG 与热力学（Landauer / Margolus–Levitin）界下亦不威胁现实 NIST ML-KEM / ML-DSA 参数。
+- **CGZ (COLT 2024) 无损不可检测语言模型水印**仅依赖 **Minicrypt** 的单向函数 / PRF（以及 §5.1 黑盒路线仅需数字签名），**不被** 2026.10 证伪 ETH 的银河系 $2^{o(n)}$ 3-SAT 算法（🔵，Mazor–Pass ECCC TR26-347）破坏——只要标准 OWF/PRF 假设成立，上述后门审计禁令与无损水印安全性截至 2026 年 12 月均完全有效。
 :::
 
 ---

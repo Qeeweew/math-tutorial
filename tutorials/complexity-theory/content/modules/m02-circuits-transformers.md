@@ -246,10 +246,10 @@ $$
 \mathsf{AC}^0 \;\subsetneq\; \mathsf{AC}^0[p] \;\subsetneq\; \mathsf{TC}^0 \;\subseteq\; \mathsf{NC}^1 \;\subseteq\; \mathsf{L} \;\subseteq\; \mathsf{NL} \;\subseteq\; \mathsf{NC}^2 \;\subseteq\; \mathsf{NC} \;\subseteq\; \mathsf{P}.
 $$
 
-务必严守两处极易写错的开放边界：
-1. 对任意素数 $p$，$\mathsf{AC}^0 \subsetneq \mathsf{AC}^0[p] \subsetneq \mathsf{TC}^0$ 是**严格真包含**（由 Furst–Saxe–Sipser / Ajtai / Håstad 与 Razborov–Smolensky 严格证出）。
-2. 对于合数模数并集 $\mathsf{ACC}^0 = \bigcup_{m \ge 2} \mathsf{AC}^0[m]$，我们只知道 $\mathsf{ACC}^0 \subseteq \mathsf{TC}^0$；**$\mathsf{ACC}^0 \stackrel{?}{=} \mathsf{TC}^0$ 至今仍是著名的开放问题**（甚至连 $\mathsf{MAJ} \notin \mathsf{AC}^0[6]$ 都尚未被证明！）。
-3. 同样地，**$\mathsf{TC}^0 \stackrel{?}{=} \mathsf{NC}^1$** 与 **$\mathsf{NC} \stackrel{?}{=} \mathsf{P}$** 也都是悬而未决的核心开放问题！
+务必严守三处极易写错的开放边界：
+1. 对任意素数 $p$，$\mathsf{AC}^0 \subsetneq \mathsf{AC}^0[p] \subsetneq \mathsf{TC}^0$ 是**严格真包含**（由 Furst–Saxe–Sipser / Ajtai / Håstad 与 Razborov–Smolensky 严格证出，🟢 经典定论）。
+2. 对于合数模数并集 $\mathsf{ACC}^0 = \bigcup_{m \ge 2} \mathsf{AC}^0[m]$，我们只知道 $\mathsf{ACC}^0 \subseteq \mathsf{TC}^0$；**$\mathsf{ACC}^0 \stackrel{?}{=} \mathsf{TC}^0$ 截至 2026 年 12 月依然严格开放**（甚至连 $\mathsf{MAJ} \notin \mathsf{AC}^0[6]$ 都尚未被证明，🟡）。
+3. 同样地，**$\mathsf{TC}^0 \stackrel{?}{=} \mathsf{NC}^1$** 与 **$\mathsf{NC} \stackrel{?}{=} \mathsf{P}$** 截至 2026 年 12 月也都是严格开放的核心问题（🟡；与 2026 年代数电路突破的本质分岔见 §4.3 末尾专栏）。
 
 ```viz
 {"id": "circuit-hierarchy-explorer", "caption": "点击切换 AC⁰、AC⁰[p]、TC⁰、NC¹ 与 P 层级，比较门扇入、允许的深度与各层代表性问题（包括 Transformer/SSM/CoT 所在位置）"}
@@ -509,6 +509,26 @@ $$
 S = 2^{\Omega\!\left(n^{1/(d-1)}\right)},
 $$
 这与已知深度 $d$ 的分块奇偶树上界 $2^{O(n^{1/(d-1)})}$ 在指数阶上完全紧匹配！
+
+:::insight 2026 历史大分岔：为何代数电路 $\mathsf{VP} \neq \mathsf{VNP}$ 迎来突破，而布尔 $\mathsf{TC}^0 \stackrel{?}{=} \mathsf{NC}^1$ 依然纹丝不动？
+2026 年底，计算复杂性领域出现了一幕极具戏剧性的“双轨分岔”：**算术（代数）电路世界**迎来了四十余年来最剧烈的松动，而紧贴 Transformer/SSM 表达力边界的**布尔电路世界**却依旧纹丝不动。理解这一反差，能帮读者一眼看清前沿的真实边界：
+
+- **代数电路世界（🟣 2026.11 突破，Lean 4 形式化 · 人工评议进行中）**：2026 年 11 月，Anthropic（Claude 团队发布的 70 页预印本 *"VP ≠ VNP over every field"*）与 OpenAI（`openai/math` 独立版本，其变更日志将内部里程碑标定为 2026 年 11 月 6 日）独立发布了在**任意域**上确立 **$\mathsf{VP} \neq \mathsf{VNP}$** 的超多项式下界预印本与 **Lean 4 机器形式化**（全面人工同行评审与形式化定义对齐审计仍在进行中；完整脉络与技术拆解见 Module 4 与同站 Course 01）。需要格外强调：该分离针对的是用多项式加乘门计算显式多项式族（例如非特征 $2$ 域上的积和式 $\operatorname{perm}$ 与一般域上的哈密顿回路多项式），**并无任何已知路线能直接推导出布尔 $\mathsf{P} \neq \mathsf{NP}$**。
+- **布尔电路世界（🟡 截至 2026.12 全部严格开放）**：与上述代数突破形成鲜明对比，截至 2026 年 12 月，不仅 **$\mathsf{P} \stackrel{?}{=} \mathsf{NP}$** 与 **$\mathsf{P} \stackrel{?}{=} \mathsf{NC}$** 依然严格开放，就连紧贴大模型单次前向传播边界的 **$\mathsf{TC}^0 \stackrel{?}{=} \mathsf{NC}^1$** 和 **$\mathsf{ACC}^0 \stackrel{?}{=} \mathsf{TC}^0$**（甚至看似温和的 $\mathsf{MAJ} \notin \mathsf{AC}^0[6]$），也**全部依然严格开放**！
+
+| 战场 / 核心问题 | 基础门基 | 主导数学机制 / 阻碍 | 截至 2026.12 状态 |
+| :--- | :--- | :--- | :--- |
+| 代数：$\mathsf{VP}$ vs $\mathsf{VNP}$（任意域） | 域上的多项式加法与乘法门 | 次数、偏导数秩、张量秩与代数几何刚性 | 🟣 2026.11 突破预印本（Lean 4 已核验，人工同行评议进行中） |
+| 布尔：$\mathsf{ACC}^0$ vs $\mathsf{TC}^0$（含 $\mathsf{MAJ} \notin \mathsf{AC}^0[6]$） | 逻辑门与合数模门 vs 阈值门 | 合数模相位混合导致低次多项式失效，且逼近自然证明边界 | 🟡 严格开放 |
+| 布尔：$\mathsf{TC}^0$ vs $\mathsf{NC}^1$ | 常数深度阈值门 vs $O(\log n)$ 深度有界扇入门 | $\mathsf{TC}^0$ 内可构造强 PRF，直接触发 Razborov–Rudich 自然证明障碍 | 🟡 严格开放 |
+| 布尔：$\mathsf{P}$ vs $\mathsf{NP}$（及 $\mathsf{NC}$ vs $\mathsf{P}$） | 多项式规模布尔电路 / 图灵机 | 相对化、自然证明与代数化三大障碍叠加 | 🟡 严格开放 |
+
+**为什么“只差一层布尔非线性”，难度却天差地别？（衔接 M4 与 M7）**
+1. **代数世界的几何刚性**：算术门只能做域上的加、乘运算，禁止按比特截断、比较或阈值揉碎，因此完整保存了多项式次数、偏导数矩阵秩、张量秩以及代数簇几何等极高刚性的不变量。我们在 §4.2 的 Razborov–Smolensky 证明里其实已经尝到了代数刚性的甜头——一旦把门搬到 $\mathbb{F}_3$ 多项式环里，次数上限就能立刻锁死表达力。
+2. **布尔世界的“自然证明”铁锁卡死在 $\mathsf{TC}^0$ 门口**：布尔门尤其是 $\mathsf{TC}^0$ 的阈值门允许任意比特级非线性揉碎与进位折叠。更致命的是，**Razborov–Rudich（1994）自然证明障碍**与现代密码学伪随机函数（PRF）形成了直接互锁——在标准数论或格密码假设下（如 **Naor–Reingold（1997/2004）** 基于 DDH / 因数分解的构造，以及基于 **LWE** 的常数深度变体），**仅在 $\mathsf{TC}^0$ 内部就足以构造安全的强 PRF**！这意味着任何同时满足“构造性（高效可检）”与“广泛性（覆盖绝大多数随机函数）”的布尔下界证明技术，都会立刻沦为区分 PRF 与真随机函数的攻击算法而击穿密码学（详述见 M7）。
+
+**对第 5 节 AI 表达力定理的影响确认**：无论是 2026 年 10 月的 **ETH 证伪**（见 M3：OpenAI 与 Anthropic 双独立 Lean 4 证伪及 2026.11 Noam Mazor & Rafael Pass ECCC TR26-347 初等 GIR 人类证明 🔵——它给出的是最坏情况 3-SAT 的极端银河系级 $2^{o(n)}$ 算法，不改变电路包含链），还是 2026 年 11 月的 **代数 $\mathsf{VP} \neq \mathsf{VNP}$ 突破**（🟣），**均不改变**下节将要学习的 Merrill–Sabharwal（TACL 2023 / ICLR 2024）、Merrill–Petty–Sabharwal（ICML 2024）、Sanford–Hsu–Telgarsky（ICML 2024）与 Li–Liu–Zhou–Ma（ICLR 2024）关于 Transformer、SSM（S4/Mamba）、MPC 与 CoT 的**所有表达力定理**。这些定理确立的是无条件的电路模拟与等价关系（如 $\mathsf{TC}^0$ 上界、$O(\log n)$ 轮 MPC 等价、$\operatorname{CoT}[\operatorname{poly}(n)] = \mathsf{P}$）；而“常数层 Transformer 或对角 SSM 不能解 $S_5$ 置换复合”等负推论，仍一如既往地以**依然严格开放的布尔猜想 $\mathsf{TC}^0 \subsetneq \mathsf{NC}^1$（🟡）**为前提。
+:::
 
 ## 5. AI 时代核心定理群：架构表达力大统一
 

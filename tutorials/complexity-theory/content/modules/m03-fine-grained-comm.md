@@ -1,4 +1,15 @@
-在 Module 1 中，我们将整个 $\mathsf{P}$ 统统视作“可高效求解”；在 Module 2 中，我们把视角切进 $\mathsf{P}$ 的内部，却主要关注**并行电路深度**（$\mathsf{AC}^0, \mathsf{TC}^0, \mathsf{NC}^1$）。然而，一旦走出教科书、走进训练与推理大模型的基础设施，你会立刻撞上两堵同样坚硬、甚至更加直接的物理墙：**时间墙**（上下文长度 $n$ 从一千拉长到一百万时，$O(n)$ 与 $O(n^2)$ 隔着三个数量级）和**信息墙**（显存带宽、KV-Cache 容量、单层 Attention 的路由带宽）。这一章我们拿出两把手术刀：**细粒度复杂性（Fine-Grained Complexity）**负责在 $\mathsf{P}$ 内部精准分辨 $n$ 与 $n^2$；**通信复杂性（Communication Complexity）**负责在系统的任意切面上量化“最少必须搬运多少比特”。令人惊叹的是，它们会分别精确命中现代 Transformer 的两大理论极限——Alman 与 Song（2023）的 **Attention 有界元素相变**，以及 Peng、Narayanan 与 Papadimitriou（2024）的 **单层函数复合瓶颈**——并在章末通过 **Karchmer-Wigderson 博弈（1988）** 与 Module 2 的电路深度下界彻底焊成一个大闭环。
+在 Module 1 中，我们将整个 $\mathsf{P}$ 统统视作“可高效求解”；在 Module 2 中，我们把视角切进 $\mathsf{P}$ 的内部，主要关注**并行电路深度**（$\mathsf{AC}^0, \mathsf{TC}^0, \mathsf{NC}^1$）。然而，一旦走出教科书、走进长上下文大模型的训练与推理基础设施，你会立刻撞上两堵更直接的物理墙：**时间墙**（上下文长度 $n$ 从一千拉长到一百万时，$O(n)$ 与 $O(n^2)$ 隔着三个数量级）和**信息墙**（显存带宽、KV-Cache 容量、单层 Attention 的路由带宽）。
+
+这一章我们拿出两把手术刀：**细粒度复杂性（Fine-Grained Complexity）**负责在 $\mathsf{P}$ 内部精准分辨 $n$ 与 $n^2$；**通信复杂性（Communication Complexity）**负责在系统的任意切面上量化“最少必须搬运多少比特”。而在 **2026 年 12 月**回顾这两把武器，历史给出了极具戏剧性的分水岭：**2026 年 10–11 月，细粒度复杂性爆发了建域以来最剧烈的大地震**——昔日被视作承重基石的 $\mathsf{3SUM}$、$\mathsf{APSP}$、$\mathsf{ETH}$ 与 $\mathsf{SETH}$ 猜想接连被证伪（🔵），只留下 **正交向量假设（$\mathsf{OV}$）** 孤悬为最后的主要堡垒（🟡），迫使 Alman 与 Song（2023）的 **Attention 二次时间下界**从 $\mathsf{SETH}$ 条件重标定为 $\mathsf{OV}$ 条件；与此同时，Peng、Narayanan 与 Papadimitriou（2024）的 **单层函数复合瓶颈**、流式 **KV-Cache 显存墙** 与 **Karchmer–Wigderson 博弈（1988）** 背后的**通信复杂性**则是**绝对无条件**的数学定论（🟢）——不管未来 AI 再发现多少银河系算法，信息论下界都纹丝不动。
+
+:::insight 本章四级确定性标尺导读（截至 2026 年 12 月）
+为了绝不混淆“永恒定论”“机器形式化/人类简化突破”与“依然开放的猜想”，本章所有关键定理与假设均严格标注四级状态：
+
+- **🟢 经典定论 / 顶会同行评议确认**：如 IPZ 稀疏化引理、Williams (2005) 归约定理本身（`SETH ⇒ OV 硬度`）、Alman–Song 上界泰勒低秩算法、愚弄集/矩阵秩/`INDEX`/`DISJ` 通信下界、单层 Transformer 函数复合瓶颈与 Karchmer–Wigderson 定理。
+- **🔵 2026 突破 · 多方独立验证或已有初等人类证明**：如 2026.10 的 `3SUM` $O(n^{1.9992})$ 与 `APSP` $O(n^{2.9995})$ 证伪（及 Lovett/Karingula 简化），以及 2026.10–11 的 `ETH` / `SETH` 证伪（双独立 Lean 4 形式化 + Mazor–Pass 初等 GIR 人类证明）。
+- **🟣 2026 前沿 · 附 Lean 4 机器形式化，全面人工同行评审进行中**：本章不直接依赖此类前沿结果（详见 Module 4–8）。
+- **🟡 截至 2026.12 依然严格开放**：如 $\mathsf{P} \stackrel{?}{=} \mathsf{NP}$、对数秩猜想（Log-Rank Conjecture），以及如今孤悬细粒度前线的 **正交向量假设（$\mathsf{OV}$）** 与以它为条件的 Attention 亚二次下界。
+:::
 
 ---
 
@@ -20,16 +31,18 @@
 
 因此，本章需要两套超越“是不是多项式”的新标尺：
 
-- **细粒度复杂性**：把放大镜对准指数 $c$，问“某个已有 $O(n^2)$ 算法的问题，能不能把指数哪怕撬动 $\varepsilon = 0.01$，改进到 $O(n^{2-\varepsilon})$？”——我们把形如 $O(n^{c-\varepsilon})$（存在常数 $\varepsilon > 0$）的算法称为**真正亚 $n^c$ 时间（truly sub-$n^c$）算法**（特别地，$O(n^{2-\varepsilon})$ 叫真正亚二次算法；注意像 $O(n^2 / \log^2 n)$ 这种只砍掉对数因子的改进**不算**真正亚二次）。
-- **通信复杂性**：暂时忘掉一切本地算力（允许双方拥有无限计算能力），只数跨切面传递的比特数。这样得到的下界是**无条件的**——不需要 $\mathsf{P} \neq \mathsf{NP}$ 或任何复杂性猜想，直接由组合计数、线性代数和香农熵铁板钉钉地锁死。
+- **细粒度复杂性**：把放大镜对准指数 $c$，问“某个已有 $O(n^c)$ 算法的问题，能不能把指数哪怕撬动 $\varepsilon = 0.0005$，改进到 $O(n^{c-\varepsilon})$？”——我们把形如 $O(n^{c-\varepsilon})$（存在常数 $\varepsilon > 0$）的算法称为**真正亚 $n^c$ 时间（truly sub-$n^c$）算法**（特别地，$O(n^{2-\varepsilon})$ 叫真正亚二次算法，$O(n^{3-\varepsilon})$ 叫真正亚三次算法；像 $O(n^2 / \log^2 n)$ 这种只砍掉对数因子的改进**不算**真正亚二次）。
+- **通信复杂性**：暂时忘掉一切本地算力（允许双方拥有无限计算能力），只数跨切面传递的比特数。这样得到的下界是**无条件的**——不依赖 $\mathsf{P} \neq \mathsf{NP}$、$\mathsf{SETH}$、$\mathsf{OV}$ 或任何猜想，直接由组合计数、线性代数和香农熵铁板钉钉地锁死。
+
+2026 年的学术地震恰恰印证了这两把标尺的本质区别：**条件性的细粒度猜想哪怕屹立二十余年，也可能被精妙的银河系算法骤然击穿；而无条件的信息通信墙，在逻辑上永远不可逾越。**
 
 ---
 
-## 2. 细粒度复杂性：ETH、SETH 与正交向量壁垒
+## 2. 细粒度复杂性：经典锚点、归约范本与 2026 大地震
 
-由于我们至今连 $\mathsf{P} \neq \mathsf{NP}$ 都证不出，当然不可能无条件证明某个 $\mathsf{P}$ 内问题“不存在 $O(n^{1.99})$ 算法”。细粒度复杂性的策略与 NP 完全性理论如出一辙：**先选定少数几个被广泛相信极难加速的“锚点问题”，再用极度克制的归约把它们的硬度传递到目标问题上**。
+由于我们至今连 $\mathsf{P} \neq \mathsf{NP}$ 都证不出（🟡），不可能无条件证明某个 $\mathsf{P}$ 内问题“不存在 $O(n^{1.99})$ 算法”。细粒度复杂性的经典策略与 NP 完全性理论如出一辙：**先选定少数几个被广泛相信极难加速的“锚点猜想”，再用极度克制的归约把它们的硬度传递到目标问题上**。但要看懂 2026 年底的坍塌现场，必须先精准写下这些经典假设的定义、归约定理以及逻辑蕴含方向。
 
-### 2.1 指数时间假设（ETH）与强指数时间假设（SETH）
+### 2.1 历史上的四大假设：$s_k$、$\mathsf{ETH}$、$\mathsf{SETH}$、$\mathsf{3SUM}$、$\mathsf{APSP}$ 与 $\mathsf{OV}$
 
 对于固定整数 $k \ge 3$，$k\text{-SAT}$ 问题给定一个含 $n$ 个布尔变量、$m$ 个子句的 $k$-CNF 公式 $\varphi$（每个子句是至多 $k$ 个文字的析取），判定是否存在满足赋值。先删去重复子句与永真子句后，必有 $m \le (2n)^k$，因此暴力枚举只需 $O(2^n \operatorname{poly}(n))$ 时间。为了刻画 $k\text{-SAT}$ 的**精确指数常数**，定义：
 
@@ -37,22 +50,22 @@ $$
 s_k := \inf\bigl\{\delta > 0 : k\text{-SAT} \text{ 存在确定性 } O(2^{\delta n})\text{-时间算法}\bigr\}.
 $$
 
-（若把确定性改为随机化算法，则得到相应的随机化变体 $\mathsf{rETH}$ / $\mathsf{rSETH}$；本章默认确定性表述，所有归约在随机化设定下同样成立。）显然 $0 \le s_3 \le s_4 \le \cdots \le 1$。
+（若把确定性改为随机化算法，则得到相应的随机化变体 $\mathsf{rETH}$ / $\mathsf{rSETH}$；本章默认确定性表述。）显然 $0 \le s_3 \le s_4 \le \cdots \le 1$。
 
-:::definition 指数时间假设（ETH）与强指数时间假设（SETH）
-由 Impagliazzo 与 Paturi（2001）提出：
+:::definition 指数时间假设（ETH）与强指数时间假设（SETH）（2026.10–11 均已证伪 🔵）
+由 Impagliazzo 与 Paturi（2001）提出（在 2026 年 10 月以前长期充当细粒度与参数复杂性的核心承重墙；如今均已被证伪，见第 2.3 节）：
 
 1. **指数时间假设（Exponential Time Hypothesis, $\mathsf{ETH}$）**：$s_3 > 0$。换言之，存在常数 $\varepsilon_0 > 0$，使得 $3\text{-SAT}$ 不存在 $O(2^{\varepsilon_0 n})$ 时间的算法。
 2. **强指数时间假设（Strong Exponential Time Hypothesis, $\mathsf{SETH}$）**：$\lim_{k \to \infty} s_k = 1$。等价地说，对**任意**常数 $\varepsilon > 0$，都**存在**某个整数 $k \ge 3$，使得 $k\text{-SAT}$ 不存在 $O(2^{(1-\varepsilon)n})$ 时间的算法。
 :::
 
 :::warning 读准 $\mathsf{SETH}$ 的量词顺序！
-$\mathsf{SETH}$ **并不是**说“对固定 $k = 3$，$3\text{-SAT}$ 不能做到 $O(1.99^n)$”！事实上，$3\text{-SAT}$ 早已存在 $O(1.307^n)$ 左右的算法，因此 $s_3 < 1$。$\mathsf{SETH}$ 说的是：随着子句宽度 $k$ 越来越大，$s_k$ 的极限无限逼近 $1$——你**找不到一个与 $k$ 无关的统一常数 $\varepsilon > 0$**，能把**所有** $k\text{-SAT}$ 都压到 $O(2^{(1-\varepsilon)n})$ 之内。注意：$\mathsf{SETH}$ 的否定是“$\exists \varepsilon > 0,\;\forall k \ge 3,\; k\text{-SAT} \in O(2^{(1-\varepsilon)n})$”，后面反证时我们将严格构造出这个**独立于 $k$ 的统一常数 $\varepsilon$**。
+即便在讨论其证伪机制时，也必须把量词读准：$\mathsf{SETH}$ **并不是**说“对固定 $k = 3$，$3\text{-SAT}$ 不能做到 $O(1.99^n)$”——事实上早在 2026 年之前，$3\text{-SAT}$ 就已存在 $O(1.307^n)$ 左右的算法，即 $s_3 < 1$。$\mathsf{SETH}$ 说的是：随着子句宽度 $k$ 越来越大，$s_k$ 的极限无限逼近 $1$，找不到**独立于 $k$ 的统一常数 $\varepsilon > 0$** 能把**所有** $k\text{-SAT}$ 都压到 $O(2^{(1-\varepsilon)n})$ 之内。反过来，若对所有固定 $k \ge 3$ 甚至都有 $s_k = 0$（第 2.3 节将用稀疏化引理严密推出），$\mathsf{SETH}$ 便以最强可能的方式彻底崩溃。
 :::
 
-在连接 $k\text{-SAT}$ 与多项式时间问题时，我们还需要一件极有用的预处理武器——**稀疏化引理（Sparsification Lemma）**，它能把可能多达 $\Theta(n^k)$ 条子句的稠密公式“拆解”成不太多的**线性子句数**公式之析取：
+在连接 $k\text{-SAT}$ 与其他问题时，最核心的预处理武器是 **稀疏化引理（Sparsification Lemma，🟢）**，它能把可能多达 $\Theta(n^k)$ 条子句的稠密公式“拆解”成不太多的**线性子句数**公式之析取：
 
-:::lemma 稀疏化引理（Sparsification Lemma，Impagliazzo–Paturi–Zane, 2001）
+:::lemma 稀疏化引理（Sparsification Lemma，Impagliazzo–Paturi–Zane, 2001）🟢
 对任意整数 $k \ge 3$ 与任意常数 $\eta > 0$，存在常数 $C = C(k, \eta) > 0$ 以及一个运行时间为 $O(2^{\eta n} \operatorname{poly}(n))$ 的算法：输入任意含 $n$ 个变量的 $k$-CNF 公式 $\varphi$（已去除重复子句），输出 $t \le 2^{\eta n}$ 个 $k$-CNF 公式 $\varphi_1, \dots, \varphi_t$，每个公式仍只含相同的 $n$ 个变量且至多包含 $C n$ 条子句，并满足：
 
 $$
@@ -60,11 +73,9 @@ $$
 $$
 :::
 
-我们不在本章展开稀疏化引理的证明（它通过反复寻找“高频变量子集”做分支剪枝实现），但可以立即验证一个重要推论：**$\mathsf{SETH} \implies \mathsf{ETH}$**。原因很短：假设 $\mathsf{ETH}$ 不成立，即 $s_3 = 0$。对任意 $k \ge 3$，先用稀疏化引理（取 $\eta = 1/4$）把 $k$-CNF 拆成至多 $2^{n/4}$ 个至多含 $C(k, 1/4) n$ 条子句的 $k$-CNF；再把每条宽度为 $k$ 的子句用至多 $k - 3$ 个新变量拆成 $k - 2$ 条宽度为 $3$ 的子句（例如 $l_1 \lor l_2 \lor l_3 \lor l_4 \leftrightarrow (l_1 \lor l_2 \lor z) \land (\neg z \lor l_3 \lor l_4)$）。总变量数至多扩大到 $n' \le \bigl(1 + (k - 3) C(k, 1/4)\bigr) n =: K_k n$。因为 $s_3 = 0$，对每个 $k$ 我们都能取 $3\text{-SAT}$ 的指数 $\delta_k := \frac{1}{4 K_k} > 0$，于是求解 $k\text{-SAT}$ 总时间为 $O(2^{n/4} \cdot 2^{\delta_k K_k n} \operatorname{poly}(n)) = O(2^{n/2} \operatorname{poly}(n))$，即对**所有** $k \ge 3$ 都有 $s_k \le 1/2$，与 $\lim_{k \to \infty} s_k = 1$（$\mathsf{SETH}$）矛盾！
+我们不在本章展开稀疏化引理的证明（它通过反复寻找“高频变量子集”做分支剪枝实现），但要牢记它在 2026 年发挥了双刃剑般的作用：历史上它曾用于确立包含链 **$\mathsf{SETH} \implies \mathsf{ETH}$**（绿色定论 🟢）；而在 2026 年 10 月 $3\text{-SAT}$ 出现 $2^{o(n)}$ 算法后，它的逆否命题 **$\neg\mathsf{ETH} \implies \neg\mathsf{SETH}$** 瞬间变成了推倒第二张多米诺骨牌的铁锤（完整 5 行严格证明见第 2.3 节）！
 
-### 2.2 细粒度归约与三大核心锚点
-
-经典多项式归约只要保证规约时间是 $\operatorname{poly}(n)$ 就行——这在 $\mathsf{P}$ 内部太粗糙了，因为一个 $O(n^2)$ 时间的归约会瞬间抹平 $O(n^{1.5})$ 与 $O(n^2)$ 的差别。细粒度归约必须**盯紧运行时间指数**。
+经典多项式归约只要保证归约时间是 $\operatorname{poly}(n)$ 就行——这在 $\mathsf{P}$ 内部太粗糙了，因为一个 $O(n^2)$ 时间的归约会瞬间抹平 $O(n^{1.5})$ 与 $O(n^2)$ 的差别。细粒度归约必须**盯紧运行时间指数**：
 
 :::definition 细粒度归约（Fine-Grained Reduction）
 设问题 $A$ 与 $B$ 各自带有时间基准函数 $a(n)$ 与 $b(m)$（例如 $a(n) = n^2$，$b(m) = m^2$，或 $a(n) = 2^n$）。我们称 $(A, a)$ 可**细粒度归约**到 $(B, b)$（记作 $(A, a) \le_{\mathrm{fg}} (B, b)$），如果对**任意**常数 $\varepsilon > 0$，都存在常数 $\delta > 0$ 以及一个使用 $B$ 作为预言机（Oracle）求解 $A$ 的算法 $\mathcal{M}$，使得：
@@ -73,17 +84,21 @@ $$
 2. 特别地，只要 $B$ 存在真正亚 $b$ 时间算法，$A$ 就必然存在真正亚 $a$ 时间算法；换言之，若假设 $A$ 不存在真正亚 $a$ 时间算法，则 $B$ 也不存在真正亚 $b$ 时间算法。
 :::
 
-现代细粒度复杂性大厦由三大核心锚点问题支撑：
+现在一览历史上支撑细粒度大厦的**四大锚点**及其截至 **2026 年 12 月**的真实命运：
 
-| 核心锚点 | 问题定义（规模 $n$） | 朴素上界 | 已知最强上界（代表工作） | 典型下游问题 |
-| :--- | :--- | :---: | :--- | :--- |
-| **OV**（正交向量） | 给 $A, B \subseteq \{0,1\}^d$ 各 $n$ 个向量，判 $\exists a \in A, b \in B$ 使 $a \cdot b = 0$ | $O(n^2 d)$ | $n^{2 - 1/O(\log(d/\log n))}$（Abboud–Williams–Yu, 2015） | 编辑距离、LCS、Fréchet 距离、**Softmax Attention** |
-| **3SUM** | 给 $n$ 个整数（或实数），判 $\exists a, b, c$ 使 $a + b + c = 0$ | $O(n^2)$ | 实数上 $O(n^2 (\log\log n / \log n)^{2/3})$（Grønlund–Pettie, 2014） | 计算几何共线/覆盖、三角形枚举、动态图数据结构 |
-| **APSP**（全源最短路） | 给 $n$ 顶点带权有向图（无负环），求所有顶点对的最短距离 | $O(n^3)$ | $n^3 / 2^{\Omega(\sqrt{\log n})}$（Williams, 2014） | 负权三角形、图半径/直径、矩阵 $(\min, +)$ 乘法等价类 |
+| 核心假设（锚点） | 问题定义（规模 $n$） | 朴素上界 | 2025 年前最强上界 | 2026.12 状态与代表突破 | 典型下游问题 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **$\mathsf{ETH}$ / $\mathsf{SETH}$** | 固定 $k$ 的 $k\text{-SAT}$；假设 $s_3 > 0$ 或 $\lim s_k = 1$ | $O(2^n \operatorname{poly}(n))$ | $3\text{-SAT}$ 约 $O(1.307^n)$ | 🔵 **均已证伪**：$2^{o(n)}$ 确定性 #3-SAT（OpenAI & Anthropic 2026.10；Mazor–Pass TR26-347 2026.11） | 参数化复杂性、曾为 $\mathsf{OV}$ 提供支撑 |
+| **$\mathsf{3SUM}$ 假设** | 给 $n$ 个整数（多项式值域）判 $\exists a,b,c$ 使 $a+b+c=0$ | $O(n^2)$ | 实数上 $O(n^2 (\log\log n / \log n)^{2/3})$（Grønlund–Pettie, 2014） | 🔵 **已证伪**：整数确定性 $O(n^{1.9992})$（Alman–Vassilevska Williams + Claude, arXiv:2610.06783） | 计算几何共线/覆盖、三角形枚举、动态图数据结构 |
+| **$\mathsf{APSP}$ 假设** | 给 $n$ 顶点多项式权重有向图求全源最短路 | $O(n^3)$ | $n^3 / 2^{\Omega(\sqrt{\log n})}$（Williams, 2014） | 🔵 **已证伪**：确定性 $O(n^{2.9995})$，击穿 Exact Triangle 与 Zero-Weight $k$-Clique（同上） | 图半径/直径、$(\min,+)$-矩阵乘积等价类 |
+| **$\mathsf{OV}$ 假设** | 给 $A, B \subseteq \{0,1\}^d$ 各 $n$ 个向量判 $\exists a \in A, b \in B$ 使 $a \cdot b = 0$ | $O(n^2 d)$ | $n^{2 - 1/O(\log(d/\log n))}$（Abboud–Williams–Yu, 2015） | 🟡 **依然开放（最后堡垒）**：失去 $\mathsf{SETH}$ 支撑，但尚无真正亚二次算法 | 编辑距离、LCS、Fréchet 距离、**Softmax Attention** |
 
-注意表中的“已知最强上界”全都只省下了次多项式因子，**没有任何一个**突破 $n^{c-\varepsilon}$ 的壁垒。三大猜想之间彼此独立感很强：没人知道 $\mathsf{OV}$ 的真正亚二次算法能否解出 $\mathsf{3SUM}$，也不知道 $\mathsf{APSP}$ 猜想是否能推出 $\mathsf{SETH}$。但本章的主角是 **OV**，因为它是唯一已知可以直接从 $\mathsf{SETH}$ 严谨推导出硬度的锚点！
+### 2.2 依然永恒的归约范本：Williams (2005) 定理（🟢 归约本身永久有效）
 
-### 2.3 承重墙定理：$\mathsf{SETH} \implies \mathsf{OV}$ 不存在真正亚二次算法
+你可能会问：既然 $\mathsf{SETH}$ 在 2026 年 10 月已经被证伪了，我们为什么还要保留 **Williams (2005) Split-and-List 归约**的完整证明？原因有二：
+
+1. **条件定理本身永恒为真（🟢）**：一个蕴含式“$P \implies Q$”的真理性，绝不因为前提 $P$ 被证伪而失效！定理“若 $\mathsf{OV}_{N, d}$ 存在 $O(N^{2-\varepsilon} d^c)$ 算法，则 $\mathsf{SETH}$ 不成立”依然是一块零瑕疵的数学晶体。
+2. **它是细粒度归约技术的顶级模板**：Split-and-List 把指数搜索问题拆分编码为多项式内积问题的手法，至今仍是学习细粒度复杂性最核心的基本功；而且理解它，才能看清第 2.3 节中 **为什么 $\neg\mathsf{SETH}$ 推不出 $\neg\mathsf{OV}$**！
 
 :::definition 正交向量问题（Orthogonal Vectors, $\mathsf{OV}_{N, d}$）
 给定两个各含 $N$ 个布尔向量的列表（或集合）$A, B \subseteq \{0, 1\}^d$，判定是否存在 $a \in A$ 与 $b \in B$，使得它们的实数内积为零：
@@ -92,10 +107,10 @@ $$
 \langle a, b \rangle = \sum_{r=1}^{d} a_r b_r = 0.
 $$
 
-等价地说，对每一个坐标 $r \in \{1, \dots, d\}$，至少有 $a_r = 0$ 或 $b_r = 0$。
+等价地说，对每一个坐标 $r \in \{1, \dots, d\}$，至少有 $a_r = 0$ 或 $b_r = 0$。**正交向量假设（$\mathsf{OV}$ Hypothesis，🟡）**断言：对任意常数 $\varepsilon > 0$，不存在能在 $O(N^{2-\varepsilon} \operatorname{poly}(d))$ 时间内求解 $\mathsf{OV}_{N, d}$ 的算法（强形式则针对 $d = \omega(\log N)$ 不存在 $O(N^{2-\varepsilon})$ 时间算法）。
 :::
 
-:::theorem Williams 归约定理（2005）：$\mathsf{SETH}$ 蕴含 $\mathsf{OV}$ 的二次壁垒
+:::theorem Williams 归约定理（2005，🟢 条件蕴含本身永久成立）：$\mathsf{SETH} \implies \mathsf{OV}$ 二次壁垒
 若存在常数 $\varepsilon > 0$ 与 $c > 0$，使得 $\mathsf{OV}_{N, d}$ 可以在 $O(N^{2-\varepsilon} d^c)$ 时间内求解，则 $\mathsf{SETH}$ 不成立。更精确地说，对任意 $\varepsilon > 0$，即使仅对 $d = \omega(\log N)$（例如 $d = \log^2 N$）的 $\mathsf{OV}_{N, d}$ 实例存在 $O(N^{2-\varepsilon})$ 时间算法，$\mathsf{SETH}$ 也将失效。
 :::
 
@@ -157,23 +172,28 @@ $$
 $$
 
 **第 5 步：处理规模补齐与去重细节。**
-现在 $B$ 恰好有 $2^{n_2} = N$ 个向量，而当 $n$ 为奇数时 $A$ 只有 $2^{n_1} = N/2$ 个向量。我们先花 $O(Nm)$ 时间分别扫描 $A$ 与 $B$，检查是否存在全零向量 $\mathbf{0}_m$：若某个 $a \in A$ 或 $b \in B$ 为 $\mathbf{0}_m$，则对应半赋值已独自满足全部子句，直接返回 SAT 即可。排除全零向量后，任何 $a \in A$ 与 $b \in B$ 都至少含有一个分量 $1$，从而与全一向量 $\mathbf{1}_m$ 的内积必 $\ge 1$。因此往 $A$ 中补入 $N - 2^{n_1}$ 个 $\mathbf{1}_m$ 不会产生任何虚假正交对。若 $\mathsf{OV}_{N, d}$ 定义要求 $A, B$ 是**互异元素集合**而非多重列表，可先合并重复向量（不改变是否存在正交对，且保证 $1 \le |A|, |B| \le N$），再在所有向量末尾追加 $2t$ 个辅助坐标（$t := \lceil \log_2 N \rceil$，分为前后两段）：真实向量两端均填 $0^t$；$A$ 的第 $i$ 个补齐哑向量填 $(\mathbf{1}_m, \operatorname{bin}(i), 0^t)$，$B$ 的第 $j$ 个补齐哑向量填 $(\mathbf{1}_m, 0^t, \operatorname{bin}(j))$（其中 $\operatorname{bin}(i) \in \{0, 1\}^t \setminus \{0^t\}$ 互不相同，因 $2^t - 1 \ge N - 1$ 必然够用）。如此所有向量两两互异，且任意哑向量与任意另一侧向量（无论真实或哑向量）在前 $m$ 维的内积至少为 $1$，绝不引入虚假正交对；维度 $d = m + 2t = O_{k, \eta}(n)$。
+现在 $B$ 恰好有 $2^{n_2} = N$ 个向量，而当 $n$ 为奇数时 $A$ 只有 $2^{n_1} = N/2$ 个向量。我们先花 $O(Nm)$ 时间分别扫描 $A$ 与 $B$，检查是否存在全零向量 $\mathbf{0}_m$：若某个 $a \in A$ 或 $b \in B$ 为 $\mathbf{0}_m$，则对应半赋值已独自满足全部子句，直接返回 SAT 即可。排除全零向量后，任何 $a \in A$ 与 $b \in B$ 都至少含有一个分量 $1$，从而与全一向量 $\mathbf{1}_m$ 的内积必 $\ge 1$。因此往 $A$ 中补入 $N - 2^{n_1}$ 个 $\mathbf{1}_m$ 不会产生任何虚假正交对。若 $\mathsf{OV}_{N, d}$ 定义要求 $A, B$ 是**互异元素集合**而非多重列表，可先合并重复向量（不改变是否存在正交对，且保证 $1 \le \lvert A \rvert, \lvert B \rvert \le N$），再在所有向量末尾追加 $2s$ 个辅助坐标（$s := \lceil \log_2 N \rceil$，分为前后两段）：真实向量两端均填 $0^s$；$A$ 的第 $i$ 个补齐哑向量填 $(\mathbf{1}_m, \operatorname{bin}(i), 0^s)$，$B$ 的第 $j$ 个补齐哑向量填 $(\mathbf{1}_m, 0^s, \operatorname{bin}(j))$（其中 $\operatorname{bin}(i) \in \{0, 1\}^s \setminus \{0^s\}$ 互不相同，因 $2^s - 1 \ge N - 1$ 必然够用）。如此所有向量两两互异，且任意哑向量与任意另一侧向量（无论真实或哑向量）在前 $m$ 维的内积至少为 $1$，绝不引入虚假正交对；维度 $d = m + 2s = O_{k, \eta}(n)$。
 
 **第 6 步：时间、空间核算与矛盾。**
-- 构造 $A, B$ 并扫描全零向量：每个赋值需遍历至多 $m$ 条、每条至多 $k$ 个文字，耗时 $O(N \cdot m \cdot k) = O(2^{n/2} \cdot n)$（因 $k, C(k, \eta)$ 对固定 $k$ 是常数）。
-- 调用算法 $\mathcal{A}$ 求解 $\mathsf{OV}_{N, d}$：
-  $$
-  O(N^{2-\varepsilon} d^c) = O\!\left((\sqrt{2} \cdot 2^{n/2})^{2-\varepsilon} \cdot n^c\right) = O\!\left(2^{(1 - \varepsilon/2)n} \cdot n^c\right).
-  $$
-- 由于 $0 < \varepsilon \le 1$，有 $1 - \varepsilon/2 \ge 1/2$，故 $2^{n/2} n \le 2^{(1 - \varepsilon/2)n} n$。加上稀疏化预处理与遍历全部 $t \le 2^{\eta n}$ 个子公式，求解 $\varphi$ 的总时间为：
-  $$
-  T(n) = O(2^{\eta n} \operatorname{poly}(n)) + t \cdot O\!\left(2^{(1 - \varepsilon/2)n} \operatorname{poly}(n)\right) = O\!\left(2^{(\eta + 1 - \varepsilon/2)n} \operatorname{poly}(n)\right).
-  $$
-- 代入 $\eta = \varepsilon/4$，指数为 $1 - \varepsilon/4$；再把 $\operatorname{poly}(n) = O(2^{(\varepsilon/8)n})$ 吸收进去，便得到：
-  $$
-  T(n) = O\!\left(2^{(1 - \varepsilon/8)n}\right).
-  $$
-- （顺便核对空间复杂度：保存 $A, B$ 需 $O(N d) = O(2^{n/2} n)$ 比特。$\mathsf{SETH}$ 仅限制运行时间而不限制空间，因此指数空间完全合法！）
+构造 $A, B$ 并扫描全零向量时，每个赋值需遍历至多 $m$ 条、每条至多 $k$ 个文字，耗时 $O(N \cdot m \cdot k) = O(2^{n/2} \cdot n)$（因 $k, C(k, \eta)$ 对固定 $k$ 是常数）。调用算法 $\mathcal{A}$ 求解 $\mathsf{OV}_{N, d}$ 耗时：
+
+$$
+O(N^{2-\varepsilon} d^c) = O\!\left((\sqrt{2} \cdot 2^{n/2})^{2-\varepsilon} \cdot n^c\right) = O\!\left(2^{(1 - \varepsilon/2)n} \cdot n^c\right).
+$$
+
+由于 $0 < \varepsilon \le 1$，有 $1 - \varepsilon/2 \ge 1/2$，故 $2^{n/2} n \le 2^{(1 - \varepsilon/2)n} n$。加上稀疏化预处理与遍历全部 $t \le 2^{\eta n}$ 个子公式，求解 $\varphi$ 的总时间为：
+
+$$
+T(n) = O(2^{\eta n} \operatorname{poly}(n)) + t \cdot O\!\left(2^{(1 - \varepsilon/2)n} \operatorname{poly}(n)\right) = O\!\left(2^{(\eta + 1 - \varepsilon/2)n} \operatorname{poly}(n)\right).
+$$
+
+代入 $\eta = \varepsilon/4$，指数为 $1 - \varepsilon/4$；再把 $\operatorname{poly}(n) = O(2^{(\varepsilon/8)n})$ 吸收进去，便得到：
+
+$$
+T(n) = O\!\left(2^{(1 - \varepsilon/8)n}\right).
+$$
+
+（顺便核对空间复杂度：保存 $A, B$ 需 $O(N d) = O(2^{n/2} n)$ 比特。$\mathsf{SETH}$ 仅限制运行时间而不限制空间，因此指数空间完全合法！）
 
 由于 $\delta = \varepsilon / 8 > 0$ 完全独立于 $k$，上述算法对**所有** $k \ge 3$ 均成立，故 $s_k \le 1 - \varepsilon/8$ 对所有 $k$ 成立，从而 $\lim_{k \to \infty} s_k \le 1 - \varepsilon/8 < 1$，与 $\mathsf{SETH}$ 矛盾！
 
@@ -181,16 +201,113 @@ $$
 :::
 
 :::insight 为什么要大费周章请出稀疏化引理？
-你可能会好奇：如果不做稀疏化，直接用原公式的子句数 $m \le (2n)^k$，那 $\operatorname{poly}(m) = O(n^{ck}) = 2^{o(n)}$，不是同样能被吸收进 $2^{(\varepsilon/8)n}$ 吗？**确实如此！** 对于证明“不存在 $O(N^{2-\varepsilon} \operatorname{poly}(d))$ 算法”这一弱版本，不做稀疏化也能推出矛盾。稀疏化引理真正不可替代的地方在于**压住维度 $d$**：如果不稀疏化，当 $k = 100$ 时 $m$ 可达 $\Theta(n^{100}) = \Theta((\log N)^{100})$，根本塞不进 $d = \log^2 N$ 的 $\mathsf{OV}$ 实例！而稀疏化把**任意固定 $k$** 的子句数都线性化为 $O_k(n) = O_k(\log N)$，这才严格保证了在 $d = \omega(\log N)$（例如 $d = \log^2 N$，乃至后续向编辑距离、Softmax Attention 归约时所需的 $d = O(\log N)$ 机制）下 $\mathsf{OV}$ 依然保持 $\mathsf{SETH}$ 硬度。
+如果不做稀疏化，直接用原公式的子句数 $m \le (2n)^k$，那 $\operatorname{poly}(m) = O(n^{ck}) = 2^{o(n)}$，对于证明“不存在 $O(N^{2-\varepsilon} \operatorname{poly}(d))$ 算法”这一弱版本确实也能推出矛盾。稀疏化引理真正不可替代的地方在于**压住维度 $d$**：如果不稀疏化，当 $k = 100$ 时 $m$ 可达 $\Theta(n^{100}) = \Theta((\log N)^{100})$，根本塞不进 $d = \log^2 N$ 的 $\mathsf{OV}$ 实例！而稀疏化把**任意固定 $k$** 的子句数都线性化为 $O_k(n) = O_k(\log N)$，这才严格保证了在 $d = \omega(\log N)$（例如 $d = \log^2 N$，乃至后续向编辑距离、Softmax Attention 归约时所需的 $d = O(\log N)$ 机制）下 $\mathsf{SETH} \implies \mathsf{OV}$ 依然成立。
 :::
+
+### 2.3 2026 年 10–11 月细粒度大地震：三支柱倒塌与 $\mathsf{OV}$ 孤堡（🔵）
+
+2026 年 10 月，短短三周之内，细粒度复杂性赖以立命的四根主支柱中的**三根**（$\mathsf{3SUM}$、$\mathsf{APSP}$ 以及 $\mathsf{ETH}$/$\mathsf{SETH}$）相继被击穿。下面我们用一张全局推演台与四层严谨解剖，厘清**到底什么倒了、什么连锁倒了、什么在逻辑上绝没倒、以及现实世界究竟受了多大影响**。
+
+```viz
+{"id": "fine-grained-domino", "caption": "2026 年细粒度复杂性多米诺推演台：切换 3SUM / APSP / ETH 被证伪的开关，观察 SETH 如何随 IPZ 稀疏化连锁倒塌，而 OV 孤堡与无条件通信复杂性为何稳立不倒。"}
+```
+
+#### 第一击：$\mathsf{3SUM}$ 与 $\mathsf{APSP}$ 假设双双被证伪（2026.10.05）🔵
+
+2026 年 10 月 5 日，**Josh Alman 与 Virginia Vassilevska Williams** 公布论文《*Truly Subquadratic 3SUM and Truly Subcubic APSP via Triangles in Sparse Lopsided Graphs*》（arXiv:2610.06783；核心算法突破由 Anthropic 的 Claude 意外发现，附 Lean 4 机器形式化；随后 **Shachar Lovett**、**Sankeerth Rao Karingula** 等人类学者给出了大幅简化的可读证明，因而达到 🔵 状态）：
+
+- **$\mathsf{3SUM}$ 假设倒塌**：给出确定性 **$O(n^{1.9992})$** 时间算法，求解多项式值域整数上的 $\mathsf{3SUM}$ 问题（正式打破持续数十年的 $O(n^2)$ 壁垒）；
+- **$\mathsf{APSP}$ 假设倒塌**：给出确定性 **$O(n^{2.9995})$** 时间算法，求解多项式权重有向图上的全源最短路 $\mathsf{APSP}$ 问题（正式打破 $O(n^3)$ 壁垒），并同步击穿等价归约网中的 **Exact Triangle（精确权三角形）** 与 **Zero-Weight $k$-Clique（零权 $k$-团）** 假设！
+
+这套突破背后的核心算法引擎极具启发意义：**它并不是强行加速了一般稠密方阵乘法，而是学会了“只算你真正关心的那几个稀疏输出格子”**！具体脉络分为两步：
+
+1. **稀疏指定位置薄矩阵乘积（Selected-Entry / Thin Matrix Product）**：研究者改造了经典的 **Schönhage 10-乘法矩形矩阵乘积恒等式**（针对高度不对称的偏斜矩形双线性结构），构造出一种专门的薄矩阵乘积算法——给定两个稠密的薄矩形矩阵，以及一个预先指定的**稀疏输出坐标子集**，算法**无需算出整个输出矩阵**，即可比朴素逐项内积真正多项式级更快地精确算出这些指定坐标上的乘积值。
+2. **打通稀疏偏斜图三角形与 $(\min, +)$-乘积**：在多项式整数 $\mathsf{3SUM}$ 与多项式权重 $\mathsf{APSP}$ 的标准归约中，核心瓶颈都可化约为**稀疏偏斜图中的三角形检测**及相应的 $(\min, +)$-乘积计算（其中我们并不需要完整输出所有顶点对的稠密乘积，只需查询稀疏边集对应的位置）。将上述“稀疏指定位置薄矩阵乘积”嵌入这一结构，同时撕开了 $n^2$ 与 $n^3$ 两条防线。
+
+（诚实标注：完整算法构造及精确常数优化涉及偏斜图切分、双线性恒等式组合与多项式编码细节，超出本章篇幅；此处重在讲清其核心范式转移，并特别区分——上述已验证结论针对的是**多项式值域整数 $\mathsf{3SUM}$** 与**多项式权重有向图 $\mathsf{APSP}$**，不要盲目扩大到任意无界实数算术模型。）
+
+#### 第二击：$\mathsf{ETH}$ 与 $\mathsf{SETH}$ 全面被证伪（2026.10.26 – 2026.11）🔵
+
+仅隔三周，**2026 年 10 月 26 日**，两支团队同一天投下更大震撼弹：
+
+- **OpenAI** 发布《*The Exponential Time Hypothesis is False*》（67 页论文 + Lean 形式化）；
+- **Anthropic** 发布由 Claude 独立发现的《*A $2^{o(n)}$ Time Algorithm for 3-SAT*》（49 页论文 + Lean 4 形式化，并经 `nanoda` 独立验证内核复核）。
+
+两者均给出**确定性亚指数时间 $2^{o(n)}$**（典型上界量级如 $2^{O(n \log\log n / \sqrt{\log n})}$）的 **$\#3\text{-SAT}$ / $k\text{-CNF}$ 精确计数与判定算法**，主要技术路线围绕**稀疏化 + 张量网络递归收缩 / 低次多项式插值替换**展开。紧接着在 **2026 年 11 月**，人类学者 **Noam Mazor 与 Rafael Pass** 发表 ECCC TR26-347《*Counting from Geographic Information Retrieval: An Elementary Refutation of ETH*》，给出了一份**完全独立、初等且自洽的人类证明**，彻底巩固了该突破的确定性等级（🔵）：
+
+- **Mazor–Pass 的全新原语——地理信息检索（Geographic Information Retrieval, GIR）**：给数据项与查询读者按照预定的查询模式分配空间地址，保证各坐标轴上的分布均匀分散；通过预处理一段极短的公共提示信息，使得每一位读者仅需读取自己空间近邻处的数据，即可无损恢复远端依赖信息。
+- **从 GIR 到亚指数 $\#3\text{-SAT}$**：将这一原语与 IPZ 稀疏化引理（以及常规的变量拆分归约）相结合，算法可以在 $2^{o(n)}$ 时间内精确计数“每个变量至多出现 $3$ 次”的 **3-有界出现 $\#3\text{-SAT}$** 实例，从而直接证伪 $\mathsf{ETH}$（即 $s_3 = 0$）！
+
+一旦 $\mathsf{ETH}$ 倒塌（$s_3 = 0$），**$\mathsf{SETH}$ 连一秒钟都活不下去**。与尚未展开全文的 GIR 证明不同，这第二张多米诺骨牌我们现在就能**零跳步、100% 自洽地亲手推倒**：
+
+:::theorem 链式坍塌定理（🟢 逻辑蕴含本身永恒成立）：$\neg\mathsf{ETH} \implies \neg\mathsf{SETH}$
+若 $3\text{-SAT}$ 存在亚指数时间算法（即 $s_3 = 0$，特别是存在 2026 年 10–11 月的确定性 $2^{o(n)}$ 算法），则对**每一个**固定整数 $k \ge 3$ 均有 $s_k = 0$。从而 $\lim_{k \to \infty} s_k = 0 \neq 1$，$\mathsf{SETH}$ 彻底不成立。
+:::
+
+:::proof 完整 5 行核心证明（通过 IPZ 稀疏化引理）
+任取固定整数 $k \ge 3$ 以及**任意**常数 $\varepsilon \in (0, 1)$。给定含 $n$ 个变量的 $k$-CNF 公式 $\varphi$（先删重、删永真子句，空公式/空子句直接返回）：
+
+1. **稀疏化分裂**：令 $\eta := \varepsilon / 2$，调用 IPZ 稀疏化引理（见 2.1 节）。在 $O(2^{(\varepsilon/2)n} \operatorname{poly}(n))$ 时间内将 $\varphi$ 等价拆成 $t \le 2^{(\varepsilon/2)n}$ 个 $k$-CNF 公式 $\varphi_1, \dots, \varphi_t$，每个含 $n$ 个变量且至多有 $m_\ell \le C(k, \varepsilon/2) n$ 条子句。
+2. **宽度压回 3**：对每个 $\varphi_\ell$，逐条将宽度 $w > 3$ 的子句 $(l_1 \lor \cdots \lor l_w)$ 用 $w - 3$ 个新辅助变量 $z_1, \dots, z_{w-3}$ 替换为 $(l_1 \lor l_2 \lor z_1) \land (\neg z_1 \lor l_3 \lor z_2) \land \cdots \land (\neg z_{w-3} \lor l_{w-1} \lor l_w)$（宽度 $\le 3$ 的子句原样保留）。该局部替换严格保持可满足性，耗时 $\operatorname{poly}(n)$，得到等可满足的 3-CNF 公式 $\psi_\ell$。
+3. **核算新变量数**：每个 $\psi_\ell$ 的变量总数满足 $N_\ell \le n + (k - 3) C(k, \varepsilon/2) n =: K_{k, \varepsilon} n$，其中 $K_{k, \varepsilon} \ge 1$ 为仅依赖 $(k, \varepsilon)$ 的常数。
+4. **调用 $3\text{-SAT}$ 亚指数算法**：因为 $s_3 = 0$，取 $\delta := \frac{\varepsilon}{4 K_{k, \varepsilon}} > 0$，存在确定性算法 $\mathcal{A}_\delta$ 在 $O(2^{\delta N})$ 时间内求解 $N$ 变量 $3\text{-SAT}$。逐一运行 $\mathcal{A}_\delta(\psi_\ell)$，单次耗时 $O(2^{\delta K_{k, \varepsilon} n}) = O(2^{(\varepsilon/4)n})$。
+5. **总时间与结论**：合并全部 $t \le 2^{(\varepsilon/2)n}$ 个子公式及预处理开销，总时间为：
+
+$$
+T(n) = O\!\left(2^{(\varepsilon/2)n}\operatorname{poly}(n)\right) + 2^{(\varepsilon/2)n} \cdot O\!\left(\operatorname{poly}(n) + 2^{(\varepsilon/4)n}\right) = O\!\left(2^{(3\varepsilon/4)n}\operatorname{poly}(n)\right) = O\!\left(2^{\varepsilon n}\right).
+$$
+
+因 $\varepsilon \in (0, 1)$ 任意，故 $s_k = 0$ 对所有固定 $k \ge 3$ 成立，从而 $\lim_{k \to \infty} s_k = 0 < 1$，与 $\mathsf{SETH}$ 矛盾！
+:::
+
+（顺便一提：该定理证明中第 2 步的局部替换等价性细节与参数量化检查，我们将在练习 Q6 中要求你亲自完整验算。）
+
+#### 第三层必讲逻辑辨析：为什么 $\mathsf{SETH}$ 倒了，却推不出 $\mathsf{OV}$ 为假？
+
+2026 年 10 月末，学术界与技术媒体中最常出现的逻辑滑坡就是：“既然 $\mathsf{SETH}$ 倒了，那 $\mathsf{OV}$、编辑距离、Softmax Attention 的二次下界不就一起倒了吗？”——**错！绝对不能这样推！**
+
+:::warning 严防否定前件谬误：$\neg\mathsf{SETH} \;\not\!\!\implies \neg\mathsf{OV}$！
+必须从**命题逻辑**与**参数/计数障碍**两个层面同时把关：
+
+1. **命题逻辑铁律**：第 2.2 节 Williams（2005）定理的形式是 $\mathsf{SETH} \implies \mathsf{OV}\text{-Hardness}$（等价于 $\exists$ 真正亚二次 $\mathsf{OV} \implies \neg\mathsf{SETH}$）。已知 $A \implies B$ 且 $\neg A$，在经典逻辑中**绝不能推出 $\neg B$**！这就像“下大雨 $\implies$ 地面湿”，看到没下大雨（$\neg A$），地面完全可能依然是湿的（有人刚洒过水）。
+2. **归约方向是反向的（规模与计数障碍）**：能不能反过来，把 $\mathsf{OV}_{N, d}$ 直接丢进 2026 年的 $2^{o(n)}$ $3\text{-SAT}$ 算法来加速 $\mathsf{OV}$？答案是否定的：
+   - 一个 $\mathsf{OV}_{N, d}$ 实例本身是一道 $\mathsf{P}$ 内问题，输入包含 $2Nd$ 比特的任意布尔向量。若经 Tseitin 变换把它编码成等价的 $3\text{-CNF}$ 公式，辅助变量数高达 $n' = \Omega(Nd)$；套用 $2^{o(n')}$ 的 $3\text{-SAT}$ 求解器总时间是 $2^{o(Nd)}$，比暴力双重循环 $O(N^2 d)$ **慢了指数级**！
+   - 若有人幻想绕开 Tseitin、直接把 $\mathsf{OV}_{N, d}$ 压成仅含 $n = 2\log_2 N$ 个变量的 $3\text{-CNF}$（以匹配 Williams 归约里的 $N = 2^{n/2}$），一个简单的计数论证立刻判死刑：$n = 2\log_2 N$ 个变量上不同的 $3\text{-CNF}$ 子句至多 $(2n)^3$ 条，故不同的 $3\text{-CNF}$ 公式总数至多 $2^{O(\log^3 N)}$，远远装不下 $2^{2Nd}$ 个不同的 $\mathsf{OV}_{N, d}$ 实例！
+   - （而若放宽为宽度 $k = \Theta(\log N)$ 的变宽 CNF，IPZ 稀疏化中的常数 $C(k, \varepsilon)$ 会随 $k$ 爆炸，亚指数算法同样无从下手。）
+3. **2026.12 真实版图**：此外，目前也无已知归约能用 $O(n^{1.9992})$ $\mathsf{3SUM}$ 或 $O(n^{2.9995})$ $\mathsf{APSP}$ 推出真正亚二次 $\mathsf{OV}$ 算法。因此，**$\mathsf{OV}$ 假设截至 2026 年 12 月依然严格开放（🟡）**，成为细粒度复杂性孤悬的最后主要堡垒——它只是**失去了来自 $\mathsf{SETH}$ 的理论保护伞**，正在承受剧烈的研究冲击！
+:::
+
+| 命题 / 假设 | 2025 年前角色 | 2026.12 状态 | 连锁影响说明 |
+| :--- | :--- | :---: | :--- |
+| $\mathsf{ETH}$（$s_3 > 0$） | 细粒度与参数复杂性基石 | 🔵 已证伪 | $s_3 = 0$（OpenAI / Anthropic Lean 4 + Mazor–Pass TR26-347） |
+| $\mathsf{SETH}$（$\lim s_k = 1$） | $\mathsf{OV}$ / 编辑距离 / Attention 上游 | 🔵 已证伪 | 由 $\neg\mathsf{ETH}$ 经 IPZ 稀疏化引理 5 行连锁推翻 |
+| $\mathsf{3SUM}$ 假设（整数） | 几何与动态图锚点 | 🔵 已证伪 | $O(n^{1.9992})$（arXiv:2610.06783 + 人类简化） |
+| $\mathsf{APSP}$ 假设（有向图） | 路径、半径与 Exact Triangle 锚点 | 🔵 已证伪 | $O(n^{2.9995})$（同上；Zero-Weight $k$-Clique 同步击穿） |
+| **$\mathsf{OV}$ 假设** | $\mathsf{SETH}$ 的核心下游锚点 | 🟡 **依然开放** | 失去 $\mathsf{SETH}$ 支撑，成为孤悬最后的主要堡垒 |
+| 编辑距离 / LCS / Attention 下界 | 常标作“$\mathsf{SETH}$-hard” | 🟡 **重标定为 $\mathsf{OV}$-hard** | 下游归约链 $\mathsf{OV} \implies \text{下游}$ 依然严格有效（🟢） |
+| 通信复杂性（愚弄集 / 秩 / `INDEX`） | 信息切面硬下界 | 🟢 **绝对无条件永恒成立** | 不依赖任何猜想，完全免疫一切算法突破 |
+
+#### 第四层元教训：银河系算法（Galactic Algorithms）与现实世界
+
+在宣布“教科书被改写”的同时，一个成熟的理论计算机科学家必须保持冷峻的物理直觉。Richard Lipton 早就命名了一类算法叫 **银河系算法（Galactic Algorithms）**：它们在渐近意义 $n \to \infty$ 时严格击败经典壁垒，但在人类乃至可观测宇宙能构造出来的任何输入规模上，都**永远不可能比暴力算法快**。
+
+2026 年 10–11 月的细粒度突破正是银河系算法的巅峰写照：
+
+- **$2^{o(n)}$ 的 $3\text{-SAT}$ 算法**：只有当变量数超过 **$n > 10^{108}$**（比可观测宇宙的原子总数 $\approx 10^{80}$ 还高出二十八个数量级！）时，其渐近优势才开始压过暴力枚举 $2^n$。
+- **$O(n^{1.9992})$ 的 $\mathsf{3SUM}$ 与 $O(n^{2.9995})$ 的 $\mathsf{APSP}$**：指数只撬动了 $0.0008$ 与 $0.0005$，同时携带天文数字级的常数因子与复杂代数变换开销。
+
+因此，必须清晰区分**理论大厦重绘**与**工程现实影响**：
+
+- **被彻底改变的**：渐近复杂性地图——我们再也不能把 $\mathsf{ETH}$、$\mathsf{SETH}$、$\mathsf{3SUM}$ 或 $\mathsf{APSP}$ 当作稳固猜想来书写条件性下界；同时它也标志着“AI 发现 + Lean 4 形式化 + 人类独立简化”协同证明范式的成熟。
+- **丝毫未受实际影响的**：工程界的 CDCL SAT 求解器、Dijkstra / 分层路网图算法、现代公钥与格密码基础设施，**没有任何一条产线需要改动一行代码**；更重要的是，**$\mathsf{P} \stackrel{?}{=} \mathsf{NP}$（🟡）依然纹丝不动**——亚指数 $2^{o(n)}$ 距离多项式时间 $n^{O(1)}$ 之间，仍横亘着深不见底的鸿沟！
 
 ---
 
-## 3. AI 映射一：Softmax Attention 的二次时间相变（Alman & Song, 2023）
+## 3. AI 映射一：Softmax Attention 的二次时间相变（Alman & Song, 2023；2026 重标定）
 
-在 Transformer 架构中，自注意力（Self-Attention）是唯一让所有 Token 两两交互的模块。工程社区花费了巨大精力尝试造出“线性时间且无损近似 Softmax Attention”的算法。2023 年，Josh Alman 与 Zhao Song 在 NeurIPS 发表论文《*Fast Attention Requires Bounded Entries*》，用细粒度复杂性给出了一个令人震撼的判决：**是否存在近线性时间近似算法，完全取决于输入矩阵元素幅值 $B$ 是否跨越 $\Theta(\sqrt{\log n})$ 这条锋利的相变线！**
+在 Transformer 架构中，自注意力（Self-Attention）是唯一让所有 Token 两两交互的模块。工程社区花费了巨大精力尝试造出“线性时间且无损近似 Softmax Attention”的算法。2023 年，Josh Alman 与 Zhao Song 在 NeurIPS 发表论文《*Fast Attention Requires Bounded Entries*》，刻画了一条锋利的相变线 $B = \Theta(\sqrt{\log n})$。在 **2026 年 12 月**的学术坐标系下，这项经典结果的**上下两半**经历了截然不同的命运：上界算法是**无条件永恒定论（🟢）**；下界则必须剥离已倒塌的 $\mathsf{SETH}$，**准确重标定为 $\mathsf{OV}$-条件硬度（🟡）**！
 
-### 3.1 精确问题定义与尖锐相变定理
+### 3.1 精确问题定义与重标定后的尖锐相变定理
 
 :::definition 近似 Softmax Attention 问题（$\mathsf{Att}(n, d, B, \varepsilon)$）
 给定三个实矩阵 $Q, K, V \in [-B, B]^{n \times d}$（查询、键、值矩阵，行向量分别记作 $q_i, k_j, v_j \in [-B, B]^d$），定义未归一化指数核矩阵 $A \in \mathbb{R}^{n \times n}$ 为：
@@ -220,11 +337,21 @@ $$
 
 （请牢记 $x_{ij} \in [-B^2, B^2]$！这正是阈值里冒出**平方根** $\sqrt{\log n}$ 的根源：$B = \Theta(\sqrt{\log n}) \iff B^2 = \Theta(\log n)$！）
 
-:::theorem Alman–Song 尖锐相变定理（NeurIPS 2023）
+:::theorem Alman–Song 尖锐相变定理（NeurIPS 2023；2026.12 精确重标定）
 假设特征维度为对数尺度 $d = O(\log n)$，目标精度为 $\varepsilon = 1/\operatorname{poly}(n)$。则 Softmax Attention 问题的计算复杂性在输入元素界 $B = \Theta(\sqrt{\log n})$ 处发生急剧相变：
 
-1. **上界（近线性算法）**：当 $B = o(\sqrt{\log n})$ 时，存在运行时间为 $n^{1 + o(1)}$ 的算法求解 $\mathsf{Att}(n, d, B, \varepsilon)$。
-2. **下界（$\mathsf{SETH}$ 硬度）**：存在常数 $C > 0$，使得当 $B = C \sqrt{\log n}$（以及任何更大的 $B = \Omega(\sqrt{\log n})$，常数足够大）时，不存在任何真正亚二次时间 $O(n^{2-\delta})$（$\delta > 0$）的算法求解 $\mathsf{Att}(n, d, B, \varepsilon)$，除非 $\mathsf{SETH}$ 失效。
+1. **上界（近线性算法，🟢 无条件定论）**：当 $B = o(\sqrt{\log n})$ 时，存在运行时间为 $n^{1 + o(1)}$ 的算法求解 $\mathsf{Att}(n, d, B, \varepsilon)$。
+2. **下界（$\mathsf{OV}$-条件硬度，🟡 依赖 $\mathsf{OV}$ 假设）**：存在常数 $C > 0$，使得当 $B = C \sqrt{\log n}$（以及任何更大的 $B = \Omega(\sqrt{\log n})$，常数足够大）时，不存在任何真正亚二次时间 $O(n^{2-\delta})$（$\delta > 0$）的算法求解 $\mathsf{Att}(n, d, B, \varepsilon)$，**除非正交向量假设（$\mathsf{OV}$）失效**。
+:::
+
+:::warning 2026 下界条件重标定说明（剥离 $\mathsf{SETH}$，保留 $\mathsf{OV}$！）
+在 Alman & Song（2023）原论文中，第 2 条下界最初写作“除非 $\mathsf{SETH}$ 失效”，因为它走了一条两步归约链：
+
+$$
+\mathsf{SETH} \;\xRightarrow{\;\text{Williams (2005)}\;}\; \mathsf{OV}\text{-Hardness} \;\xRightarrow{\;\text{Alman–Song (2023)}\;}\; \mathsf{Att}\text{-Hardness}.
+$$
+
+在 2026 年 10–11 月 $\mathsf{SETH}$ 被证伪后，**这条链的第一步已失去前提**（不能再说“除非 $\mathsf{SETH}$ 失效”）；但**第二步（$\mathsf{OV} \implies \mathsf{Att}$）本身是独立而严密的归约定理（🟢），丝毫未受损伤**！因此，截至 2026 年底，Alman–Song 下界应准确表述为 **$\mathsf{OV}$-条件下的亚二次不可突破性（🟡）**——这也意味着，如果未来连最后堡垒 $\mathsf{OV}$ 也被攻破，Attention 的细粒度二次下界就将彻底失去保护伞！
 :::
 
 （注：原论文还进一步给出了精确的常系数过渡区间，并处理了多头与浮点精度细节；在上面陈述的 $B = o(\sqrt{\log n})$ vs $B = \Theta(\sqrt{\log n})$ 形式下，上下界之间已经几乎严丝合缝。）
@@ -233,7 +360,7 @@ $$
 {"id": "attention-threshold", "caption": "拖动元素上界 B 与上下文长度 n 观察相变：当 B² = o(log n) 时低次泰勒展开迅速收敛、特征维数保持在 n^{o(1)}；一旦 B 跨过 Θ(√log n)，所需阶数 g 与多项式核维数立即发生爆炸。"}
 ```
 
-### 3.2 上界核心完整证明：泰勒截断 + 低秩核分解
+### 3.2 上界核心完整证明：泰勒截断 + 低秩核分解（🟢）
 
 既然我们要把 $n \times n$ 的指数矩阵 $A_{ij} = \exp(q_i^\top k_j / d)$ 在不显式构造 $A$ 的前提下算出来，核心念头极其优雅——**用低次多项式逼近 $\exp(x)$，再用多项式特征映射把 $A$ 拆成低秩矩阵乘积 $\Phi(Q)\Phi(K)^\top$，最后借助矩阵乘法结合律绕开 $O(n^2)$！** 下面我们把每一步常数、余项与维度膨胀全都亲手算穿，不省一行。
 
@@ -269,7 +396,7 @@ $$
 \delta := \frac{\varepsilon}{4 B'} e^{-M}.
 $$
 
-来逐项校验分子与分母！因为 $x_{ij} \ge -M$，所以 $A_{ij} \ge e^{-M}$，第 $i$ 行精确分母 $s_i := \sum_{j=1}^n A_{ij}$ 满足 $s_i \ge n e^{-M}$。记近似分母 $\tilde{s}_i := \sum_{j=1}^n \tilde{A}_{ij}$，精确分子第 $t$ 维 $u_{it} := \sum_{j=1}^n A_{ij} V_{jt}$，近似分子 $\tilde{u}_{it} := \sum_{j=1}^n \tilde{A}_{ij} V_{jt}$。则：
+逐项校验分子与分母：因为 $x_{ij} \ge -M$，所以 $A_{ij} \ge e^{-M}$，第 $i$ 行精确分母 $s_i := \sum_{j=1}^n A_{ij}$ 满足 $s_i \ge n e^{-M}$。记近似分母 $\tilde{s}_i := \sum_{j=1}^n \tilde{A}_{ij}$，精确分子第 $t$ 维 $u_{it} := \sum_{j=1}^n A_{ij} V_{jt}$，近似分子 $\tilde{u}_{it} := \sum_{j=1}^n \tilde{A}_{ij} V_{jt}$。则：
 
 1. 分母误差：$|\tilde{s}_i - s_i| \le n \delta = \frac{\varepsilon}{4B'} n e^{-M} \le \frac{\varepsilon}{4B'} s_i$。因为 $\varepsilon \le 1$ 且 $B' \ge 1$，有 $\frac{\varepsilon}{4B'} \le \frac{1}{4}$，故 $\tilde{s}_i \ge \frac{3}{4} s_i > 0$（**严格非零，绝无除零风险！**）。
 2. 分子误差：因 $|V_{jt}| \le B \le B'$，故 $|\tilde{u}_{it} - u_{it}| \le n \delta B' = \frac{\varepsilon}{4} n e^{-M} \le \frac{\varepsilon}{4} s_i$。
@@ -373,27 +500,29 @@ $$
 
 ### 3.3 下界直觉与工程辨析：FlashAttention 与线性注意力
 
-为什么 $B = C \sqrt{\log n}$ 时的下界能挡住**一切**真正亚二次算法（而不仅仅是泰勒展开算法）？Alman 与 Song（2023）的核心归约源头正是我们在第 2.3 节刚证完的 $\mathsf{OV}_{n, d}$（$d = O(\log n)$）：
+为什么 $B = C \sqrt{\log n}$ 时的下界能挡住**一切**真正亚二次算法（而不仅仅是泰勒展开算法）？Alman 与 Song（2023）的归约源头正是我们刚解剖过的**正交向量问题 $\mathsf{OV}_{n, d}$**（$d = O(\log n)$）：
 
 - **从正交性到内积峰值**：给定两个集合 $A, B \subseteq \{0, 1\}^d$。对每个向量 $a \in A$ 与 $b \in B$，可以构造查询向量 $q_i$ 和键向量 $k_j$（用 $2$ 倍左右维度把 $\{0, 1\}$ 映射为 $\{+B, -B\}$ 或补齐常数偏置），使得 $\langle a, b \rangle = 0$ 时 $\frac{q_i^\top k_j}{d}$ 取得最大峰值 $M_0$，而 $\langle a, b \rangle \ge 1$ 时 $\frac{q_i^\top k_j}{d} \le M_0 - \Delta$，间隔 $\Delta = \Theta(B^2 / d)$。
-- **指数放大效应**：一旦 $B = C \sqrt{\log n}$ 且 $d = O(\log n)$，间隔满足 $\Delta = \Theta(1)$，甚至配合多维放大（或近似最近邻式的阈值构造，使 $\langle a, b \rangle = 0$ 与 $\langle a, b \rangle \ge 1$ 之间拉开 $\Omega(\log n)$ 的 Logit 差），$\exp(\cdot)$ 就把“零内积 vs 非零内积”放大成**多项式倍的权重悬殊**：只要第 $i$ 行存在至少一个正交向量 $b_j$，Softmax 就几乎把 $100\%$ 的注意力砸在 $b_j$ 上，使 $V$ 的输出值逼近 $+B$；若无正交向量，则输出贴近 $0$！从而 $1/\operatorname{poly}(n)$ 加性近似足以判定每一行是否存在正交向量，在 $O(n^{2-\delta})$ 时间内解出 $\mathsf{OV}$ 并推翻 $\mathsf{SETH}$。
+- **指数放大效应**：一旦 $B = C \sqrt{\log n}$ 且 $d = O(\log n)$，间隔配合多维放大（或近似最近邻式的阈值构造，使 $\langle a, b \rangle = 0$ 与 $\langle a, b \rangle \ge 1$ 之间拉开 $\Omega(\log n)$ 的 Logit 差），$\exp(\cdot)$ 就把“零内积 vs 非零内积”放大成**多项式倍的权重悬殊**：只要第 $i$ 行存在至少一个正交向量 $b_j$，Softmax 就几乎把 $100\%$ 的注意力砸在 $b_j$ 上，使 $V$ 的输出值逼近 $+B$；若无正交向量，则输出贴近 $0$！从而 $1/\operatorname{poly}(n)$ 加性近似足以判定每一行是否存在正交向量，在 $O(n^{2-\delta})$ 时间内直接攻破细粒度最后堡垒 $\mathsf{OV}$ 假设（🟡）——而不再需要绕道 2026 年已被证伪的 $\mathsf{SETH}$！
 
 （诚实说明：上述是核心归约机制的直觉勾勒；完整的 Alman–Song 证明还需细致构造值矩阵、处理负项/归一化分母平衡以及把 $\mathsf{OV}$ 的 $\forall i\,\exists j$ 与 Softmax 的行内加权平均精确衔接，此处不再展开技术细节。）
 
 :::ai-bridge 理论定理 vs. 工程实践：FlashAttention、QK-Norm 与线性注意力
-先严格区分**理论定理**与**启发式工程观察**：
+先严格区分**理论定理（含 2026 条件重标定）**与**启发式工程观察**：
 
-- **已严格证明的理论结论**：Alman–Song（2023）定理表明，在 $d = O(\log n)$、要求 $1/\operatorname{poly}(n)$ 逐元素加性近似、且无额外结构假设的最坏情形下，真正亚二次时间算法**当且仅当**元素幅值满足 $B = o(\sqrt{\log n})$（下界依赖 $\mathsf{SETH}$）。
+- **已严格证明的理论结论**：Alman–Song（2023）定理表明，在 $d = O(\log n)$、要求 $1/\operatorname{poly}(n)$ 逐元素加性近似、且无额外结构假设的最坏情形下，$B = o(\sqrt{\log n})$ 存在 $n^{1+o(1)}$ 算法（🟢）；而 $B = \Omega(\sqrt{\log n})$（常数足够大）不存在真正亚二次时间算法，**现以 $\mathsf{OV}$ 假设为条件（🟡）**。
 - **FlashAttention 为什么“快”却不违背定理？** FlashAttention（Dao 等人，2022/2023）做的是**精确** Softmax Attention，它的 FLOPs 仍然是 $\Theta(n^2 d)$——从未突破二次时间壁垒！它之所以在 GPU 上提速数倍、省掉 $O(n^2)$ 显存，是因为它利用分块（Tiling）与在线 Softmax（Online Softmax）把 **HBM 读写 IO 次数**降到了 $O(n^2 d^2 / M_{\mathrm{SRAM}})$，打通的是我们第 1 节说的**带宽墙与显存墙**，而非算法复杂度指数。
-- **线性/核注意力（Linear Attention / Performer / Mamba）为什么看似绕过了定理？** 它们要么用固定的低维随机特征/可学习核直接**替换**了 Softmax（不再保证 $1/\operatorname{poly}(n)$ 逼近任意尖锐的 Softmax 分布），要么在有限状态里压缩历史——这立刻付出了在长上下文“大海捞针（Needle-in-a-Haystack）”精确检索上的能力折扣，原因正将在第 5 节由通信复杂性揭晓。
+- **线性/核注意力（Linear Attention / Performer / Mamba）为什么看似绕过了定理？** 它们要么用固定的低维随机特征/可学习核直接**替换**了 Softmax（不再保证 $1/\operatorname{poly}(n)$ 逼近任意尖锐的 Softmax 分布），要么在有限状态里压缩历史——这立刻付出了在长上下文“大海捞针（Needle-in-a-Haystack）”精确检索上的能力折扣，原因正将在第 5 节由**无条件**通信复杂性揭晓。
 - **启发式关联（非严格等价）**：现代大模型训练中广泛采用的 **QK-Norm**、温度缩放、乃至对数尺度下的温和权重正则化，经验上都能抑制 Logit 爆炸并改善数值稳定性；这与“有界元素让注意力矩阵更低秩、更好近似”在直觉上呼应，但要注意：实际训练中 $d$（如 $128$）与 $n$（如 $10^6$）及误差要求均不等同于渐近定理里的最坏情形假设，不能把 QK-Norm 直接宣称为“已实现 $n^{1+o(1)}$ 精确注意力”。
 :::
 
 ---
 
-## 4. 双人通信复杂性：信息切面的硬下界
+## 4. 无条件通信复杂性：当条件猜想接连倒塌，为什么信息切面空前珍贵？（🟢）
 
-现在我们彻底放下 $\mathsf{SETH}$ 这类未证猜想，换上第二把武器——Yao（1979）创立的**通信复杂性（Communication Complexity）**。它给出的每一个下界都是**绝对无条件的数学定理**，而且证明之美妙常常只需要几行线性代数或信息论！
+读完第 2–3 节，你应该深刻体会到一种学术清醒：**在 2026 年，任何建立在未证复杂性猜想（$\mathsf{ETH}$、$\mathsf{SETH}$、$\mathsf{3SUM}$、$\mathsf{APSP}$ 乃至孤悬的 $\mathsf{OV}$）之上的时间下界，本质上都是“签了保质期免责条款的合同”**——只要有人类或 AI 发现哪怕一个常数高达 $10^{108}$ 的银河系算法，整片推导树就可能在一夜间重绘。
+
+而现在我们换上 Yao（1979）创立的第二把武器——**通信复杂性（Communication Complexity）**。它给出的愚弄集下界、矩阵秩下界与 $\mathsf{INDEX}$ 香农熵下界，全部都是**绝对无条件（Unconditional）的数学定理（🟢）**：不依赖 $\mathsf{ETH}$、不依赖 $\mathsf{SETH}$、不依赖 $\mathsf{3SUM}$/$\mathsf{APSP}$、不依赖 $\mathsf{OV}$，甚至不依赖 $\mathsf{P} \neq \mathsf{NP}$！无论未来 AI 发现多少银河系算法，**流式 KV-Cache 的 $\Omega(n)$ 显存墙**与 **Peng–Narayanan–Papadimitriou 单层函数复合的通信宽度墙**，都绝对不可能被攻破。
 
 ### 4.1 确定性、单向与随机化协议模型
 
@@ -406,10 +535,12 @@ $$
 4. **随机化复杂度 $R_\varepsilon(f)$**：允许协议以误差至多 $\varepsilon$（通常取 $\varepsilon = 1/3$）正确计算 $f(x, y)$。按随机源分为**私有随机（private-coin）** $R_\varepsilon^{\mathrm{priv}}(f)$（Alice 与 Bob 各自独立掷硬币）和**共享随机（public-coin）** $R_\varepsilon^{\mathrm{pub}}(f)$（两人共享一串公共随机比特），显然 $R_\varepsilon^{\mathrm{pub}}(f) \le R_\varepsilon^{\mathrm{priv}}(f) \le D(f)$。
 :::
 
-（补充一个极实用的桥梁：**Newman 定理（1991）**证明，对于任意定义在 $\{0, 1\}^n \times \{0, 1\}^n$ 上的布尔函数 $f$ 和任意 $\delta > 0$，共享随机最多只比私有随机省掉 $O(\log n + \log(1/\delta))$ 比特，即：
+（补充一个极实用的桥梁：**Newman 定理（1991，🟢）**证明，对于任意定义在 $\{0, 1\}^n \times \{0, 1\}^n$ 上的布尔函数 $f$ 和任意 $\delta > 0$，共享随机最多只比私有随机省掉 $O(\log n + \log(1/\delta))$ 比特，即：
+
 $$
 R_{\varepsilon + \delta}^{\mathrm{priv}}(f) \le R_{\varepsilon}^{\mathrm{pub}}(f) + O(\log n + \log(1/\delta)).
 $$
+
 因此在讨论线性下界 $\Omega(n)$ 时，私有随机和共享随机几乎没有区别；只有在 $O(1)$ vs $O(\log n)$ 这种精细处才会拉开差距。）
 
 我们先记住本章反复登场的三个经典函数（均设 $x, y \in \{0, 1\}^n$，必要时将 $x, y$ 视作 $[n] = \{1, \dots, n\}$ 的子集特征向量）：
@@ -426,17 +557,19 @@ $$
 集合 $R \subseteq \mathcal{X} \times \mathcal{Y}$ 称为**组合矩形（combinatorial rectangle）**，如果存在 $S \subseteq \mathcal{X}$ 与 $T \subseteq \mathcal{Y}$ 使得 $R = S \times T$（注意 $S, T$ 不必是矩阵里连续相邻的行或列）。若 $f$ 在 $R$ 上取常数，称 $R$ 是 **$f$-单色的（monochromatic）**。记 $\chi(M_f)$ 为将整个 $\mathcal{X} \times \mathcal{Y}$ 划分为**两两不相交**的 $f$-单色矩形所需的最少矩形数。
 :::
 
-:::lemma 矩形划分引理与愚弄集（Fooling Set）下界
+:::lemma 矩形划分引理与愚弄集（Fooling Set）下界（🟢）
 对任意函数 $f : \mathcal{X} \times \mathcal{Y} \to \mathcal{Z}$：
 
 1. $D(f) \ge \lceil \log_2 \chi(M_f) \rceil$。
 2. 称子集 $F = \{(x_1, y_1), \dots, (x_t, y_t)\} \subseteq \mathcal{X} \times \mathcal{Y}$ 为 $f$ 的一个**愚弄集（Fooling Set）**（对应输出值 $z \in \mathcal{Z}$），如果：
    - 对所有 $i \in [t]$，都有 $f(x_i, y_i) = z$；
    - 对任意一对不同下标 $i \neq j \in [t]$，至少有 $f(x_i, y_j) \neq z$ 或 $f(x_j, y_i) \neq z$。
-   若 $F$ 是 $f$ 的愚弄集，则 $\chi(M_f) \ge |F|$，从而：
-   $$
-   D(f) \ge \lceil \log_2 \chi(M_f) \rceil \ge \lceil \log_2 |F| \rceil.
-   $$
+
+若 $F$ 是 $f$ 的愚弄集，则 $\chi(M_f) \ge |F|$，从而：
+
+$$
+D(f) \ge \lceil \log_2 \chi(M_f) \rceil \ge \lceil \log_2 |F| \rceil.
+$$
 :::
 
 :::proof 完整证明
@@ -444,10 +577,12 @@ $$
 
 - **基础**：对根节点 $v_{\mathrm{root}}$，$R_{v_{\mathrm{root}}} = \mathcal{X} \times \mathcal{Y}$，显然是组合矩形。
 - **归纳步**：设 $R_v = S \times T$。若 $v$ 归 Alice 所有（判断函数为 $g_v : \mathcal{X} \to \{0, 1\}$），则它的两个子节点 $v_0, v_1$ 对应的输入集为：
-  $$
-  R_{v_0} = \{x \in S : g_v(x) = 0\} \times T, \qquad R_{v_1} = \{x \in S : g_v(x) = 1\} \times T.
-  $$
-  它们都是组合矩形，两两不相交，且并集恰好是 $S \times T = R_v$！（若 $v$ 归 Bob 所有，对称地切分 $T$ 即可。）
+
+$$
+R_{v_0} = \{x \in S : g_v(x) = 0\} \times T, \qquad R_{v_1} = \{x \in S : g_v(x) = 1\} \times T.
+$$
+
+它们都是组合矩形，两两不相交，且并集恰好是 $S \times T = R_v$！（若 $v$ 归 Bob 所有，对称地切分 $T$ 即可。）
 
 在协议终止的每一个叶子 $\ell$ 上，所有 $(x, y) \in R_\ell$ 都得到同一叶子标号 $z_\ell$，由正确性知 $f(x, y) = z_\ell$，故 $R_\ell$ 是 $f$-单色矩形。全部叶子对应的 $\{R_\ell\}$ 构成 $\mathcal{X} \times \mathcal{Y}$ 的两两不相交单色矩形划分，因此 $\chi(M_f) \le \text{叶子数}$。又因为高度为 $c$ 的二叉树至多有 $2^c$ 个叶子，故 $\chi(M_f) \le 2^{D(f)}$。因 $D(f)$ 为整数，取对数即得 $D(f) \ge \lceil \log_2 \chi(M_f) \rceil$。
 
@@ -470,7 +605,7 @@ $$
 
 愚弄集依赖肉眼找“交叉项破坏”，有时并不容易；而矩阵秩把通信下界直接翻译成了大学一年级的线性代数！
 
-:::theorem 矩阵秩下界（Mehlhorn & Schmidt, 1982）
+:::theorem 矩阵秩下界（Mehlhorn & Schmidt, 1982，🟢）
 设 $f : \mathcal{X} \times \mathcal{Y} \to \{0, 1\}$ 为非常值零的布尔函数，任意选定一个域 $\mathbb{F}$（最常用实数域 $\mathbb{R}$ 或二元域 $\mathbb{F}_2$），将通信矩阵 $M_f$ 的 $0, 1$ 元素嵌入 $\mathbb{F}$。则：
 
 $$
@@ -516,15 +651,18 @@ $$
 来看矩阵秩下界的两组精彩威力展示：
 
 1. **秒杀 $\mathsf{EQ}_n$ 与 $\mathsf{DISJ}_n$**：$M_{\mathsf{EQ}_n} = I_{2^n}$ 满秩 $2^n$，一秒得 $D(\mathsf{EQ}_n) \ge n + 1$。更妙的是 $\mathsf{DISJ}_n$：因为 $\prod_{r=1}^n (1 - x_r y_r)$ 可逐位分解，它的通信矩阵恰好是 $n$ 重克罗内克积：
-   $$
-   M_{\mathsf{DISJ}_n} = \begin{pmatrix} 1 & 1 \\ 1 & 0 \end{pmatrix}^{\otimes n}.
-   $$
-   因为 $\det \begin{pmatrix} 1 & 1 \\ 1 & 0 \end{pmatrix} = -1 \neq 0$（在 $\mathbb{R}$ 和 $\mathbb{F}_2$ 上均非零！），由 $\operatorname{rank}(A \otimes B) = \operatorname{rank}(A)\operatorname{rank}(B)$ 立即得 $\operatorname{rank}_{\mathbb{F}}(M_{\mathsf{DISJ}_n}) = 2^n$，从而 $D(\mathsf{DISJ}_n) = n + 1$！
+
+$$
+M_{\mathsf{DISJ}_n} = \begin{pmatrix} 1 & 1 \\ 1 & 0 \end{pmatrix}^{\otimes n}.
+$$
+
+因为 $\det \begin{pmatrix} 1 & 1 \\ 1 & 0 \end{pmatrix} = -1 \neq 0$（在 $\mathbb{R}$ 和 $\mathbb{F}_2$ 上均非零！），由 $\operatorname{rank}(A \otimes B) = \operatorname{rank}(A)\operatorname{rank}(B)$ 立即得 $\operatorname{rank}_{\mathbb{F}}(M_{\mathsf{DISJ}_n}) = 2^n$，从而 $D(\mathsf{DISJ}_n) = n + 1$！
+
 2. **选对域 $\mathbb{F}$ 可以带来指数级差距！** 考虑模 $2$ 内积函数 $\mathsf{IP}_n(x, y) := \langle x, y \rangle \bmod 2$：
    - 在 $\mathbb{F}_2$ 上，$M_{\mathsf{IP}_n} = X Y^\top$（$X, Y \in \mathbb{F}_2^{2^n \times n}$ 列满秩），因此 $\operatorname{rank}_{\mathbb{F}_2}(M_{\mathsf{IP}_n}) = n$，只能给出平庸的 $\lceil \log_2 n \rceil$ 下界。
    - 在 $\mathbb{R}$ 上，符号矩阵 $H_n = (-1)^{\langle x, y \rangle} = \mathbf{1}_{2^n}\mathbf{1}_{2^n}^\top - 2 M_{\mathsf{IP}_n}$ 是著名的 Hadamard 矩阵，满足 $H_n H_n^\top = 2^n I_{2^n}$，满秩 $2^n$！由秩的次可加性，$2^n = \operatorname{rank}_{\mathbb{R}}(H_n) \le \operatorname{rank}_{\mathbb{R}}(\mathbf{1}_{2^n}\mathbf{1}_{2^n}^\top) + \operatorname{rank}_{\mathbb{R}}(M_{\mathsf{IP}_n}) = 1 + \operatorname{rank}_{\mathbb{R}}(M_{\mathsf{IP}_n})$，故 $\operatorname{rank}_{\mathbb{R}}(M_{\mathsf{IP}_n}) \ge 2^n - 1$；又因 $x = 0^n$ 对应的首行全为零，精确得到 $\operatorname{rank}_{\mathbb{R}}(M_{\mathsf{IP}_n}) = 2^n - 1$，一口气锁死 $D(\mathsf{IP}_n) \ge n$！
 
-那么反过来，矩阵秩下界总是紧的吗？这就是通信复杂性最著名的未解难题——**对数秩猜想（Log-Rank Conjecture，Lovász & Saks, 1988）**：是否对所有总布尔函数 $f$ 都有 $D(f) \le (\log_2 \operatorname{rank}_{\mathbb{R}}(M_f))^{O(1)}$？截至目前，已知最强上界仍停留在 $D(f) = O(\sqrt{\operatorname{rank}_{\mathbb{R}}(M_f)} \log \operatorname{rank}_{\mathbb{R}}(M_f))$（Lovett, 2014），而下界方面 Göös、Pitassi 与 Watson（2015）构造出函数实现了接近平方级的分离 $D(f) = \tilde{\Omega}\bigl((\log \operatorname{rank}_{\mathbb{R}}(M_f))^2\bigr)$——上下界之间仍横亘着指数级鸿沟。
+那么反过来，矩阵秩下界总是紧的吗？这就是通信复杂性最著名的未解难题——**对数秩猜想（Log-Rank Conjecture，Lovász & Saks, 1988，🟡 截至 2026.12 依然开放）**：是否对所有总布尔函数 $f$ 都有 $D(f) \le (\log_2 \operatorname{rank}_{\mathbb{R}}(M_f))^{O(1)}$？已知最强上界仍停留在 $D(f) = O(\sqrt{\operatorname{rank}_{\mathbb{R}}(M_f)} \log \operatorname{rank}_{\mathbb{R}}(M_f))$（Lovett, 2014），而下界方面 Göös、Pitassi 与 Watson（2015）构造出函数实现了接近平方级的分离 $D(f) = \tilde{\Omega}\bigl((\log \operatorname{rank}_{\mathbb{R}}(M_f))^2\bigr)$——上下界之间仍横亘着指数级鸿沟。
 
 ```viz
 {"id": "communication-matrix", "caption": "切换 EQ / DISJ / INDEX / GT / IP 观察通信矩阵的组合矩形结构、愚弄集对角元素，以及实数秩与 F₂ 秩的剧烈差异。"}
@@ -536,7 +674,7 @@ $$
 
 #### （1）$\mathsf{EQ}_n$ 的随机化奇迹：有限域指纹 $O(\log n)$ 与共享随机 $O(1)$
 
-:::proposition 相等性测试的随机化上界
+:::proposition 相等性测试的随机化上界（🟢）
 1. **私有随机**：$R_{1/3}^{\mathrm{priv}}(\mathsf{EQ}_n) = O(\log n)$（单边错误，当 $x = y$ 时错误率为 $0$）。
 2. **共享随机**：$R_{1/3}^{\mathrm{pub}}(\mathsf{EQ}_n) = O(1)$（仅需 $2$ 比特即可将单边错误压至 $1/4$）。
 :::
@@ -572,7 +710,7 @@ $$
 
 回顾几个基本记号与性质（全文对数均取底 $2$，熵单位为比特）：离散随机变量的香农熵 $H(U) := -\sum_u p(u) \log_2 p(u)$；二元熵函数 $h_2(p) := -p\log_2 p - (1-p)\log_2(1-p)$（约定 $0\log_2 0 = 0$）；互信息 $I(U; V) := H(U) - H(U \mid V) = H(V) - H(V \mid U)$。我们只用到三条初等性质：① 支撑集大小上界 $H(U) \le \log_2 |\operatorname{supp}(U)|$；② 条件降低熵 $H(U \mid V, W) \le H(U \mid V)$；③ 链式法则 $H(U_1, \dots, U_n \mid M) = \sum_{i=1}^n H(U_i \mid U_1, \dots, U_{i-1}, M)$。
 
-:::theorem $\mathsf{INDEX}_n$ 的单向随机化下界
+:::theorem $\mathsf{INDEX}_n$ 的单向随机化下界（🟢 无条件信息论定论）
 对任意错误率 $\delta \in (0, 1/2)$，任何单向随机化协议（即便拥有共享随机比特）若要对所有 $(x, i) \in \{0, 1\}^n \times [n]$ 以至少 $1 - \delta$ 的概率输出 $x_i$，其定长消息比特数 $c$ 必满足：
 
 $$
@@ -629,19 +767,19 @@ $$
 （注：若协议允许变长消息 $M \in \{0, 1\}^{\le c}$，因 $|\{0, 1\}^{\le c}| = 2^{c+1} - 1 < 2^{c+1}$，只需把 $c$ 换成 $c + 1$，得 $c \ge (1 - h_2(\delta))n - 1$。）
 :::
 
-#### （3）$\mathsf{DISJ}_n$：通信归约界的“万能锚点”
+#### （3）$\mathsf{DISJ}_n$：通信归约界的“无条件万能锚点”
 
 与只需单向发难的 $\mathsf{INDEX}_n$ 不同，**集合不相交（$\mathsf{DISJ}_n$）**哪怕开放**无限轮双向通信**并允许**公共随机比特**，依然死守线性下界：
 
-:::theorem Set Disjointness 紧下界（Kalyanasundaram & Schnitger, 1992；Razborov, 1992）
+:::theorem Set Disjointness 紧下界（Kalyanasundaram & Schnitger, 1992；Razborov, 1992，🟢）
 $$
 R_{1/3}^{\mathrm{pub}}(\mathsf{DISJ}_n) = \Omega(n).
 $$
 :::
 
-（该定理的经典证明利用非乘积“硬分布”上的偏差/损坏论证，Bar-Yossef–Jayram–Kumar–Sivakumar 在 2004 年还给出了基于信息复杂性的极简重构；它和 $\mathsf{SETH}$ 在细粒度复杂性中的地位一样，是证明流式算法、图算法、隐私学习与分布式计算下界的“万能归约源”。）
+（该定理的经典证明利用非乘积“硬分布”上的偏差/损坏论证，Bar-Yossef–Jayram–Kumar–Sivakumar 在 2004 年还给出了基于信息复杂性的极简重构；与脆弱的条件性细粒度猜想不同，它是证明流式算法、图算法、隐私学习与分布式计算下界的**无条件**“万能归约源”。）
 
-下面这张总览表收拢了三类核心函数的全部边界：
+下面这张总览表收拢了三类核心函数的全部边界（均为 🟢 无条件定论）：
 
 | 函数 | $D(f)$（双方知输出） | $D^\to(f)$ | $R_{1/3}^{\mathrm{priv}}(f)$ | $R_{1/3}^{\mathrm{pub}}(f)$ | $R_{1/3}^{\to, \mathrm{pub}}(f)$ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -651,15 +789,15 @@ $$
 
 ---
 
-## 5. AI 时代映射二：KV-Cache、单层组合瓶颈与电路深度大闭环
+## 5. AI 时代映射二：无条件 KV-Cache 墙、单层组合瓶颈与电路深度大闭环（🟢）
 
-带着 $\mathsf{INDEX}_n$ 这把无条件铁锤，我们一气呵成打通三个令人拍案的理论连接：**流式 KV-Cache 空间下界**、**单层 Transformer 多跳组合瓶颈**，以及 **Karchmer-Wigderson 电路深度大闭环**。
+带着 $\mathsf{INDEX}_n$ 这把绝不受 2026 细粒度地震动摇的无条件铁锤，我们一气呵成打通三个永恒成立的理论连接：**流式 KV-Cache 空间下界**、**单层 Transformer 多跳组合瓶颈**，以及 **Karchmer–Wigderson 电路深度大闭环**。
 
 ### 5.1 流式算法与 KV-Cache 空间下界
 
 任何单遍扫描序列 $x_1, x_2, \dots, x_n \in \{0, 1\}$ 的模型——无论是经典流式算法、固定隐藏状态维数的 RNN / 状态空间模型（SSM），还是试图把 KV-Cache 压缩到固定大小 $S(n)$ 比特的压缩器——本质上都在执行一次**单向通信**：
 
-:::proposition 无损随机历史检索的 $\Omega(n)$ 空间下界
+:::proposition 无损随机历史检索的 $\Omega(n)$ 空间下界（🟢 无条件定论）
 设 $\mathcal{A}$ 为任意单遍流式（确定性或随机化）算法：按顺序读取输入比特流 $x_1, \dots, x_n \in \{0, 1\}$ 后，仅保留一份至多 $S(n)$ 比特的内存状态 $s$；随后收到任意查询下标 $i \in [n]$，仅根据 $(s, i)$ 以至少 $2/3$ 的概率正确输出 $x_i$。则必有：
 
 $$
@@ -669,6 +807,7 @@ $$
 
 :::proof 完整证明（5 行 $\mathsf{INDEX}_n$ 归约）
 Alice 持有 $\mathsf{INDEX}_n$ 的输入串 $x = (x_1, \dots, x_n) \in \{0, 1\}^n$，Bob 持有查询下标 $i \in [n]$。
+
 1. Alice 在本地把 $x_1, \dots, x_n$ 逐位喂给流式算法 $\mathcal{A}$，读完后将最终状态 $s$（补齐至恰好 $S(n)$ 比特）**单向**发给 Bob。
 2. Bob 收到 $s$ 后，直接在本地用 $(s, i)$ 调用 $\mathcal{A}$ 的查询阶段并输出结果。
 3. 因为模拟完全忠实，Bob 对任意 $(x, i)$ 输出 $x_i$ 的正确率至少为 $2/3$。
@@ -676,25 +815,27 @@ Alice 持有 $\mathsf{INDEX}_n$ 的输入串 $x = (x_1, \dots, x_n) \in \{0, 1\}
 5. 由 $\mathsf{INDEX}_n$ 单向随机化下界定理（见 4.4 节）立即得出 $S(n) \ge (1 - h_2(1/3)) n = \Omega(n)$！（若使用变长状态 $\le S(n)$ 比特，则 $S(n) \ge (1 - h_2(1/3))n - 1$。）
 :::
 
-这个只有 5 行的证明直击 SSM / 固定状态架构的命门：如果模型把任意长度的上下文压进一个常数维数、有限精度（如 $D \times p$ 比特）的隐藏状态，一旦上下文长度 $n$ 远远越过 $D \cdot p$，它就**数学上不可能**无损回答任意随机位置的历史精确检索任务（例如大海捞针或无损复制）！注意诚实界定适用前提：这证明的是**最坏情况、高熵均匀历史下的无损随机检索**下界；真实自然语言具有极高的统计冗余（低熵）且许多任务只需要有损语义摘要，因此压缩 KV-Cache 与线性状态模型在日常文本上依然非常有效。
+这个只有 5 行的无条件证明直击 SSM / 固定状态架构的命门：如果模型把任意长度的上下文压进一个常数维数、有限精度（如 $D \times p$ 比特）的隐藏状态，一旦上下文长度 $n$ 远远越过 $D \cdot p$，它就**数学上不可能**无损回答任意随机位置的历史精确检索任务（例如大海捞针或无损复制）！注意诚实界定适用前提：这证明的是**最坏情况、高熵均匀历史下的无损随机检索**下界；真实自然语言具有极高的统计冗余（低熵）且许多任务只需要有损语义摘要，因此压缩 KV-Cache 与线性状态模型在日常文本上依然非常有效。
 
 ### 5.2 单层 Transformer 的函数复合瓶颈（Peng, Narayanan & Papadimitriou, 2024）
 
-为什么大模型哪怕能完美回答“Alice 的母亲是谁？”和“Bob 的母亲是谁？”，有时却会在“Alice 的外婆是谁？”这种两跳组合查询上毫无征兆地编造幻觉？2024 年，Binghui Peng、Srini Narayanan 与 Christos Papadimitriou 在 COLM 发表论文《*On Limitations of the Transformer Architecture*》，用一次教科书级的 `INDEX` 归约证明了：**单层多头 Transformer 在结构上就无法突破函数复合的信息瓶颈！**
+为什么大模型哪怕能完美回答“Alice 的母亲是谁？”和“Bob 的母亲是谁？”，有时却会在“Alice 的外婆是谁？”这种两跳组合查询上毫无征兆地编造幻觉？2024 年，Binghui Peng、Srini Narayanan 与 Christos Papadimitriou 在 COLM 发表论文《*On Limitations of the Transformer Architecture*》，用一次教科书级的 `INDEX` 归约无条件证明了：**单层多头 Transformer 在结构上就无法突破函数复合的信息瓶颈！**
 
 先定义核心任务——**两跳函数复合（Function Composition, $\mathsf{COMP}_N$）**：给定定义域大小 $N$，两个任意映射 $f : [N] \to [N]$ 与 $g : [N] \to [N]$（以键值列表 $(u, f(u))$ 与 $(v, g(v))$ 的形式写成 Prompt Token），以及查询元素 $x \in [N]$，模型需要在最后一个位置输出复合结果 $g(f(x)) \in [N]$。
 
 设一个**单层**因果（或双向）Transformer 层 $\mathcal{L}$ 具有 $H$ 个注意力头、嵌入/每头值向量维度 $d$、以及 $p$ 比特的数值精度（单个标量占 $p$ 比特）。注意：允许 $\mathcal{L}$ 后面接任意强大的逐位置 MLP 和输出头，也允许任意位置编码（只要 Token 位置固定、不随函数值变动）。
 
-:::theorem 单层 Transformer 函数复合不可能定理（Peng–Narayanan–Papadimitriou, COLM 2024）
+:::theorem 单层 Transformer 函数复合不可能定理（Peng–Narayanan–Papadimitriou, COLM 2024，🟢 无条件定论）
 考虑定义域大小为 $N$ 的函数复合问题 $\mathsf{COMP}_N$（输入 $(f, g, x)$ 在 $[N]^N \times [N]^N \times [N]$ 上均匀随机分布）。对于任意 $H$ 头、维度 $d$、精度 $p$ 比特的单层 Transformer $\mathcal{L}$，记通信容量为 $C := H(d + 1)p$。
 
 1. **原论文精确陈述**：若 $R := N \log_2 N - H(d + 1)p > 0$，则 $\mathcal{L}$ 无法正确求解 $\mathsf{COMP}_N$，且其出错概率至少为 $\frac{R}{3 N \log_2 N}$。
 2. **自洽可证的熵界（本章完整证明）**：对任意 $N \ge 2$，若 $R = N \log_2 N - H(d + 1)p > 0$，则 $\mathcal{L}$ 的平均出错概率 $\delta$ 必满足：
-   $$
-   \delta \ge \frac{R}{N \log_2 N} - \frac{1}{\log_2 N}.
-   $$
-   特别地，当 $H(d+1)p \le \frac{1}{2} N \log_2 N$ 且 $N \ge 16$ 时，$\delta \ge \frac{1}{4}$；甚至若扩展到允许 $m$ 个并行摘要通道（或 $m$ 次重复传递同等规模的注意力摘要，使总容量放大到 $m H(d+1)p$），只要 $m H d p \ll N$，依然必然发生常数级错误！
+
+$$
+\delta \ge \frac{R}{N \log_2 N} - \frac{1}{\log_2 N}.
+$$
+
+特别地，当 $H(d+1)p \le \frac{1}{2} N \log_2 N$ 且 $N \ge 16$ 时，$\delta \ge \frac{1}{4}$；甚至若扩展到允许 $m$ 个并行摘要通道（或 $m$ 次重复传递同等规模的注意力摘要，使总容量放大到 $m H(d+1)p$），只要 $m H d p \ll N$，依然必然发生常数级错误！
 :::
 
 :::proof 自洽熵界完整证明（Alice–Bob 切分 + 单向注意力分解 + 通用 Fano 不等式）
@@ -717,10 +858,13 @@ $$
 现在定义 $Y := F(x^*) \in [N]$，并让 Alice 持有整张表 $G \in [N]^N$，Bob 仅持有下标 $Y \in [N]$。显然 $Y \sim \mathrm{Unif}([N])$ 且与 $G$ 独立，Bob 的目标就是猜出 $G(Y)$（这正是**字母表为 $[N]$ 的单向 $\mathsf{INDEX}$ 问题**！）：
 
 1. **Alice 发送摘要**：因为 Alice 既知道 $x^*$（从而算出全部 $H$ 个头的 $q_h = W_Q^h e(x^*, T)$），又持有 $G$（从而算出所有 $i \in S_A$ 的 $k_i, v_i$），她对每个头 $h \in [H]$ 算出自己的分子部分和 $u_A^{(h)} := \sum_{i \in S_A} e^{\langle q_h, k_i \rangle} v_i \in \mathbb{R}^d$ 与分母部分和 $s_A^{(h)} := \sum_{i \in S_A} e^{\langle q_h, k_i \rangle} \in \mathbb{R}$。每个标量占 $p$ 比特，总消息 $M = M(G)$ 的长度至多为：
-   $$
-   C = H \cdot (d + 1) \cdot p \text{ 比特}.
-   $$
-   （注意：即便显式额外发送最大值偏置 $\mu_A^{(h)} = \max_{i \in S_A} \langle q_h, k_i \rangle$ 以做数值稳定的 Log-Sum-Exp 拼接，每个头也仅多出 $1$ 个标量，总长度 $H(d+2)p$，阶数毫无变化。）
+
+$$
+C = H \cdot (d + 1) \cdot p \text{ 比特}.
+$$
+
+（注意：即便显式额外发送最大值偏置 $\mu_A^{(h)} = \max_{i \in S_A} \langle q_h, k_i \rangle$ 以做数值稳定的 Log-Sum-Exp 拼接，每个头也仅多出 $1$ 个标量，总长度 $H(d+2)p$，阶数毫无变化。）
+
 2. **Bob 补全并输出**：Bob 使用私有随机串 $R_B$，令 $F(x^*) = Y$，并对其余所有 $u \neq x^*$ 独立均匀采样 $F(u) \sim \mathrm{Unif}([N])$。此时 $(G, F)$ 的联合分布**精确等于** $[N]^N \times [N]^N$ 上的均匀分布！Bob 凭 $F$ 和 $x^*$ 算出 $S_B$ 上的部分和，与 Alice 发来的 $M(G)$ 相加、逐头做除法并运行后续逐位置 MLP 与输出头，得到预测值 $\hat{g}(Y; M(G), R_B)$。
 
 因为 Bob 对 $R_B$ 的平均出错率恰等于 $\Pr_{G, F}[\mathcal{L}(G, F, x^*) \neq G(F(x^*))] \le \delta$，再次固定一组最优的 $r_B^*$，就得到确定性预测器 $\hat{G}_Y := \hat{g}(Y; M(G), r_B^*)$，满足：
@@ -774,9 +918,9 @@ $$
 - **思维链（CoT）**：哪怕只有 1 层 Transformer，只要允许它先生成一个中间 Token 输出 $y = f(x)$，下一步再拿 $y$ 当作新查询 Token 去查 $g(y)$，也同样用“串行步数”击穿了单步通信切面——这与我们在 Module 2 中看到的“CoT 用串行步数换电路深度”如出一辙！
 :::
 
-### 5.3 大闭环：Karchmer-Wigderson 博弈与 Module 2 的焊合
+### 5.3 大闭环：Karchmer–Wigderson 博弈与 Module 2 的焊合
 
-在 Module 2 里，我们千辛万苦地给电路深度（$\mathsf{NC}^1$、$\mathsf{AC}^0$ 等）找下界工具；在 Module 3 里，我们又学了通信复杂度的矩形、秩与信息论下界。1988 年，Mauricio Karchmer 与 Avi Wigderson 揭示了一个惊世骇俗的恒等式：**布尔电路深度根本就是另一种语言写成的通信复杂度！**
+在 Module 2 里，我们千辛万苦地给电路深度（$\mathsf{NC}^1$、$\mathsf{AC}^0$ 等）找下界工具；在 Module 3 里，我们又学了通信复杂度的矩形、秩与信息论下界。1988 年，Mauricio Karchmer 与 Avi Wigderson 揭示了一个惊世骇俗的无条件恒等式：**布尔电路深度根本就是另一种语言写成的通信复杂度！**
 
 :::definition Karchmer–Wigderson 博弈（$KW_f$）
 设 $f : \{0, 1\}^n \to \{0, 1\}$ 为非常值布尔函数。定义双人**关系博弈** $KW_f$：
@@ -787,7 +931,7 @@ $$
 因为 $f(x) = 1 \neq 0 = f(y)$，必有 $x \neq y$，故存在至少一个下标 $i \in [n]$ 使 $x_i \neq y_i$。两人的目标是**找出任意一个**满足 $x_i \neq y_i$ 的下标 $i \in [n]$（注意：这是允许多个合法答案的搜索关系，而非单值函数）。记 $D(KW_f)$ 为解决该关系博弈所需的最少确定性双向通信比特数。
 :::
 
-:::theorem Karchmer–Wigderson 定理（1988）
+:::theorem Karchmer–Wigderson 定理（1988，🟢 无条件定论）
 对任意非常值布尔函数 $f : \{0, 1\}^n \to \{0, 1\}$，计算 $f$ 的最小扇入-2 德摩根布尔电路（允许 $\land, \lor$ 门以及文字 $x_1, \dots, x_n, \neg x_1, \dots, \neg x_n$）的**深度** $\operatorname{depth}(f)$，**精确等于** $KW_f$ 的确定性通信复杂度：
 
 $$
@@ -798,6 +942,7 @@ $$
 :::proof 完整双向证明（12 行焊死电路与通信！）
 **方向 1（$\operatorname{depth}(f) \ge D(KW_f)$，电路转协议）：**
 设 $C$ 是深度为 $d$ 计算 $f$ 的扇入-2 德摩根电路。Alice 与 Bob 从顶层输出门出发维护不变量：“当前门 $g$ 满足 $g(x) = 1$ 且 $g(y) = 0$”（根门处即 $f(x) = 1$ 与 $f(y) = 0$，自然成立！）。每一步考察当前门 $g$ 的两个子门 $g_0, g_1$：
+
 - 若 $g = g_0 \land g_1$：因为 $g(x) = 1$，必有 $g_0(x) = g_1(x) = 1$；因为 $g(y) = 0$，必有某个 $b \in \{0, 1\}$ 使 $g_b(y) = 0$。于是 **Bob 发 $1$ 比特 $b$**，两人移步 $g_b$，不变量保持！
 - 若 $g = g_0 \lor g_1$：对称地，**Alice 发 $1$ 比特 $b$** 指出使 $g_b(x) = 1$ 的子门，不变量保持！
 
@@ -805,6 +950,7 @@ $$
 
 **方向 2（$D(KW_f) \ge \operatorname{depth}(f)$，协议转电路）：**
 设 $P$ 是代价为 $c = D(KW_f)$ 的最优确定性协议。先剪除所有 $S_v = \emptyset$ 或 $T_v = \emptyset$ 的不可达分支（这不会增大树高）。我们对协议树的每个节点 $v$（对应非空矩形 $S_v \times T_v \subseteq f^{-1}(1) \times f^{-1}(0)$）自底向上构造一个电路 $C_v$，保持性质：对所有 $x \in S_v$ 有 $C_v(x) = 1$，对所有 $y \in T_v$ 有 $C_v(y) = 0$，且 $\operatorname{depth}(C_v) \le \operatorname{height}(v)$：
+
 - **叶子 $\ell$**：协议输出某个下标 $i \in [n]$，满足对一切 $x \in S_\ell, y \in T_\ell$ 都有 $x_i \neq y_i$。因 $S_\ell, T_\ell$ 均非空，如果 $S_\ell$ 中同时存在 $x_i = 1$ 和 $x'_i = 0$ 的输入，那么任意 $y \in T_\ell$ 都要同时满足 $y_i \neq 1$ 和 $y_i \neq 0$，矛盾！因此要么（$S_\ell$ 上恒有 $x_i = 1$ 且 $T_\ell$ 上恒有 $y_i = 0$），取 $C_\ell := x_i$；要么相反，取 $C_\ell := \neg x_i$。深度为 $0$，严格满足性质！
 - **内部节点 $v$**（子节点 $v_0, v_1$）：若 $v$ 归 Alice 说话，则 $S_v = S_{v_0} \sqcup S_{v_1}$ 且 $T_{v_0} = T_{v_1} = T_v$，令 $C_v := C_{v_0} \lor C_{v_1}$。检查：任意 $x \in S_v$ 必属某个 $S_{v_b}$，故 $C_{v_b}(x) = 1 \implies C_v(x) = 1$；任意 $y \in T_v$ 同时在 $T_{v_0}, T_{v_1}$ 中，故 $C_{v_0}(y) = C_{v_1}(y) = 0 \implies C_v(y) = 0$！若 $v$ 归 Bob 说话，则 $T_v = T_{v_0} \sqcup T_{v_1}$ 且 $S_{v_0} = S_{v_1} = S_v$，对称地令 $C_v := C_{v_0} \land C_{v_1}$！显然 $\operatorname{depth}(C_v) = 1 + \max(\operatorname{depth}(C_{v_0}), \operatorname{depth}(C_{v_1})) \le \operatorname{height}(v)$。
 
@@ -925,7 +1071,7 @@ if __name__ == "__main__":
 
 典型运行输出如下：
 
-| $B$（$B^2$） | 均匀随机输入 $\max|S|$ | 随机相对误差 | 对抗对齐 exact | 对抗对齐 approx（$g=6$） | 对抗绝对误差 |
+| $B$（$B^2$） | 均匀随机输入 $\max \lvert S \rvert$ | 随机相对误差 | 对抗对齐 exact | 对抗对齐 approx（$g=6$） | 对抗绝对误差 |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | $0.5$（$0.25$） | $0.09$ | $9.00 \times 10^{-13}$ | $0.2449$ | $0.2449$ | $1.17 \times 10^{-8}$ |
 | $1.0$（$1.00$） | $0.36$ | $1.45 \times 10^{-8}$ | $0.7616$ | $0.7615$ | $1.18 \times 10^{-4}$ |
@@ -940,17 +1086,17 @@ if __name__ == "__main__":
 
 ## 7. 分层练习
 
-:::exercise 练习 Q1（基础 → 进阶）：$\mathsf{SETH} \implies$ 3-OV 不存在真正亚三次算法
+:::exercise 练习 Q1（归约技术范本 → 2026 反思）：$\mathsf{SETH} \implies$ 3-OV 不存在真正亚三次算法
 定义 **3-正交向量问题（$\mathsf{3\text{-}OV}_{N, d}$）**：给定三个各含 $N$ 个布尔向量的列表 $A, B, C \subseteq \{0, 1\}^d$，判定是否存在 $a \in A, b \in B, c \in C$，使得：
 
 $$
 \sum_{r=1}^{d} a_r b_r c_r = 0.
 $$
 
-用 Split-and-List 归约完整证明：若存在常数 $\varepsilon > 0$ 与 $c > 0$，使得 $\mathsf{3\text{-}OV}_{N, d}$ 存在 $O(N^{3-\varepsilon} d^c)$ 时间算法，则 $\mathsf{SETH}$ 失效。
+作为细粒度归约技术的经典范本练习（条件蕴含本身永久成立 🟢），请用 Split-and-List 归约完整证明：若存在常数 $\varepsilon > 0$ 与 $c > 0$，使得 $\mathsf{3\text{-}OV}_{N, d}$ 存在 $O(N^{3-\varepsilon} d^c)$ 时间算法，则 $\mathsf{SETH}$ 失效。最后补充思考：**2026 年 10–11 月 $\mathsf{SETH}$ 被证伪后，$\mathsf{3\text{-}OV}$ 假设的独立逻辑地位是什么？它与 $\mathsf{2\text{-}OV}$ 假设谁更保守？**
 
 :::hint
-模仿第 2.3 节 Williams（2005）归约，把 $n$ 个变量平均拆成**三份** $X_1, X_2, X_3$（每份规模至多 $\lceil n/3 \rceil$），设置 $N = 2^{\lceil n/3 \rceil}$。小心检查补齐三份列表时的“两两已满足全部子句”边界情况，以及稀疏化参数 $\eta$ 的选择。
+模仿第 2.2 节 Williams（2005）归约，把 $n$ 个变量平均拆成**三份** $X_1, X_2, X_3$（每份规模至多 $\lceil n/3 \rceil$），设置 $N = 2^{\lceil n/3 \rceil}$。小心检查补齐三份列表时的“两两已满足全部子句”边界情况，以及稀疏化参数 $\eta$ 的选择。思考部分可利用按位积 $b \odot c$ 把 $\mathsf{3\text{-}OV}$ 拆成 $N$ 次 $\mathsf{2\text{-}OV}$！
 :::
 
 :::solution
@@ -960,26 +1106,37 @@ $$
 
 1. **稀疏化**：取 $\eta := \varepsilon / 6 > 0$，调用稀疏化引理（见 2.1 节），在 $O(2^{\eta n}\operatorname{poly}(n))$ 时间内得到 $t \le 2^{\eta n}$ 个 $k$-CNF 公式 $\varphi_1, \dots, \varphi_t$，每个含 $n$ 个变量、$m \le C(k, \eta) n$ 条子句。
 2. **三等分变量与编码**：固定一个 $\varphi_\ell$（设 $m \ge 1$），将变量划分为三个两两不相交的子集 $X_1, X_2, X_3$，规模均在 $\{\lfloor n/3 \rfloor, \lceil n/3 \rceil\}$ 内，令 $N := 2^{\lceil n/3 \rceil} \le 2 \cdot 2^{n/3}$。对任意部分赋值 $\alpha : X_1 \to \{0, 1\}$、$\beta : X_2 \to \{0, 1\}$、$\gamma : X_3 \to \{0, 1\}$，分别定义向量 $a(\alpha), b(\beta), c(\gamma) \in \{0, 1\}^m$：
-   $$
-   a(\alpha)_r := \begin{cases} 0, & \text{若 } \alpha \text{ 满足 } C_r \text{ 中属于 } X_1 \text{ 的至少一个文字}, \\ 1, & \text{否则}, \end{cases}
-   $$
-   $b(\beta)_r, c(\gamma)_r$ 对称定义于 $X_2, X_3$。
+
+$$
+a(\alpha)_r := \begin{cases} 0, & \text{若 } \alpha \text{ 满足 } C_r \text{ 中属于 } X_1 \text{ 的至少一个文字}, \\ 1, & \text{否则}, \end{cases}
+$$
+
+$b(\beta)_r, c(\gamma)_r$ 对称定义于 $X_2, X_3$。
+
 3. **充要性检验**：因 $a(\alpha)_r, b(\beta)_r, c(\gamma)_r \in \{0, 1\}$，乘积非负，故：
-   $$
-   \sum_{r=1}^m a(\alpha)_r b(\beta)_r c(\gamma)_r = 0
-   \iff \forall r \in [m],\; \bigl(a(\alpha)_r = 0 \lor b(\beta)_r = 0 \lor c(\gamma)_r = 0\bigr)
-   \iff (\alpha, \beta, \gamma) \text{ 满足 } \varphi_\ell.
-   $$
+
+$$
+\sum_{r=1}^m a(\alpha)_r b(\beta)_r c(\gamma)_r = 0
+\iff \forall r \in [m],\; \bigl(a(\alpha)_r = 0 \lor b(\beta)_r = 0 \lor c(\gamma)_r = 0\bigr)
+\iff (\alpha, \beta, \gamma) \text{ 满足 } \varphi_\ell.
+$$
+
 4. **规模补齐**：在 $O(N^2 m)$ 时间内分别枚举所有 $(a, b) \in A \times B$、$(b, c) \in B \times C$、$(a, c) \in A \times C$，检查是否已存在某对向量满足对应坐标乘积全为 $0$（例如 $\forall r, a_r b_r = 0$）；若存在，则该对赋值加上 $X_3$ 上任意赋值即满足 $\varphi_\ell$，直接返回 SAT。排除上述情况后，向不足 $N$ 个元素的列表补入哑向量 $\mathbf{1}_m$ 绝不会造出新的三元正交组（例如 $(\mathbf{1}_m, b, c)$ 正交当且仅当 $\forall r, b_r c_r = 0$，已被预先排除！若要求互异集合，同样可追加 $O(\log N)$ 辅助坐标处理）。
 5. **时间核算**：单次预检查耗时 $O(N^2 m) = O(2^{2n/3} n)$；调用 $\mathcal{A}$ 耗时：
-   $$
-   O(N^{3-\varepsilon} m^c) = O\!\left((2 \cdot 2^{n/3})^{3-\varepsilon} n^c\right) = O\!\left(2^{(1 - \varepsilon/3)n} n^c\right).
-   $$
-   因为 $0 < \varepsilon \le 1$，有 $2/3 \le 1 - \varepsilon/3$，故预检查与构造列表（耗时 $O(N m k)$）均被 $O(2^{(1-\varepsilon/3)n} n^c)$ 主导。汇总全部 $t \le 2^{\eta n}$ 个子公式及稀疏化阶段：
-   $$
-   T(n) = O\!\left(2^{(\eta + 1 - \varepsilon/3)n} \operatorname{poly}(n)\right) = O\!\left(2^{(1 - \varepsilon/6)n} \operatorname{poly}(n)\right) = O\!\left(2^{(1 - \varepsilon/12)n}\right).
-   $$
-   常数 $\delta := \varepsilon / 12 > 0$ 完全独立于 $k$，故 $\lim_{k \to \infty} s_k \le 1 - \varepsilon/12 < 1$，与 $\mathsf{SETH}$ 矛盾！
+
+$$
+O(N^{3-\varepsilon} m^c) = O\!\left((2 \cdot 2^{n/3})^{3-\varepsilon} n^c\right) = O\!\left(2^{(1 - \varepsilon/3)n} n^c\right).
+$$
+
+因为 $0 < \varepsilon \le 1$，有 $2/3 \le 1 - \varepsilon/3$，故预检查与构造列表（耗时 $O(N m k)$）均被 $O(2^{(1-\varepsilon/3)n} n^c)$ 主导。汇总全部 $t \le 2^{\eta n}$ 个子公式及稀疏化阶段：
+
+$$
+T(n) = O\!\left(2^{(\eta + 1 - \varepsilon/3)n} \operatorname{poly}(n)\right) = O\!\left(2^{(1 - \varepsilon/6)n} \operatorname{poly}(n)\right) = O\!\left(2^{(1 - \varepsilon/12)n}\right).
+$$
+
+常数 $\delta := \varepsilon / 12 > 0$ 完全独立于 $k$，故 $\lim_{k \to \infty} s_k \le 1 - \varepsilon/12 < 1$，与 $\mathsf{SETH}$ 矛盾！
+
+**2026 年独立逻辑地位反思**：$\mathsf{SETH}$ 被证伪后，上述归约本身依然成立，只是 $\mathsf{3\text{-}OV}$ 假设失去了来自 $\mathsf{SETH}$ 的支撑；由 $\neg\mathsf{SETH}$ 无法推出 $\mathsf{3\text{-}OV}$ 存在真正亚三次算法，故截至 2026.12 **$\mathsf{3\text{-}OV}$ 假设依然独立开放（🟡）**。此外，若 $\mathsf{2\text{-}OV}$ 存在 $O(N^{2-\varepsilon} d^c)$ 算法（不妨设 $0 < \varepsilon \le 1$），则对每个 $c \in C$ 构造按位乘积列表 $B_c := \{b \odot c : b \in B\}$（耗时 $O(Nd)$）并调用一次 $\mathsf{2\text{-}OV}(A, B_c)$，即可在 $N \cdot O(Nd + N^{2-\varepsilon} d^c) = O(N^{3-\varepsilon} d^c)$ 时间内解出 $\mathsf{3\text{-}OV}$！取逆否得：**$\mathsf{3\text{-}OV}$ 假设 $\implies$ $\mathsf{2\text{-}OV}$ 假设**。因此 $\mathsf{2\text{-}OV}$ 假设在逻辑上比 $\mathsf{3\text{-}OV}$ 更弱、更保守（更难被攻破）。
 :::
 :::
 
@@ -989,9 +1146,10 @@ $$
 1. 证明：对任意常数 $\gamma > 0$，当 $n$ 足够大时，若 $g$ 阶泰勒多项式 $P_g(x) = \sum_{\ell=0}^g \frac{x^\ell}{\ell!}$ 满足 $\sup_{|x| \le M} |e^x - P_g(x)| \le n^{-\gamma}$，则必有 $g + 1 > e M = e(c')^2 \ln n$。（**不仅**证明第 3.2 节误差上界会失败，而是直接证明在 $x = M$ 处的**真实余项**无法达标！）
 2. 进一步证明：即便允许把指数矩阵整体缩放 $e^{-M}$（即改为逼近值域在 $(0, 1]$ 的 $e^{x-M}$），只要要求 $|e^0 - e^{-M} P_g(M)| \le 1/2$，也仍然必有 $g > M/2 = \frac{(c')^2}{2}\ln n$。
 3. 证明：对于任意 $d = c \ln n$ 与 $g \ge \beta_0 \ln n$（$\beta_0 > 0$ 为常数），多项式特征维数必然爆炸至多项式级：
-   $$
-   \binom{d + g}{g} \ge n^{\beta_0 \ln(1 + c/\beta_0)} = n^{\Omega(1)}.
-   $$
+
+$$
+\binom{d + g}{g} \ge n^{\beta_0 \ln(1 + c/\beta_0)} = n^{\Omega(1)}.
+$$
 
 :::hint
 第 1 问：取 $x = M$，余项 $> \frac{M^{g+1}}{(g+1)!}$，再证初等阶乘上界 $k! \le e(k+1)(k/e)^k$（积分比较 $\sum_{t=1}^k \ln t \le \int_1^{k+1} \ln u\,du$）。第 2 问：对所有 $0 \le \ell \le g \le M/2$ 用 $M^\ell / \ell! \le (eM/g)^g$ 放大并注意 $2/e < 1$。第 3 问：先证 $\binom{a}{b} \ge (a/b)^b$，再求导说明 $h(g) = g \ln(1 + d/g)$ 关于 $g > 0$ 严格递增。
@@ -1000,47 +1158,63 @@ $$
 :::solution
 **（1）真实泰勒余项下界：**
 在 $x = M > 0$ 处，全部余项均为正，故：
+
 $$
 e^M - P_g(M) = \sum_{\ell=g+1}^{\infty} \frac{M^\ell}{\ell!} > \frac{M^{g+1}}{(g+1)!}.
 $$
+
 对任意正整数 $k \ge 1$，因为 $\ln u$ 单调递增，积分比较给出：
+
 $$
 \ln(k!) = \sum_{t=1}^{k} \ln t \le \int_{1}^{k+1} \ln u\,du = (k+1)\ln(k+1) - k = k\ln\!\left(\frac{k}{e}\right) + k\ln\!\left(1 + \frac{1}{k}\right) + \ln(k+1).
 $$
+
 因 $\ln(1 + 1/k) \le 1/k$，有 $k \ln(1 + 1/k) \le 1$，取指数即得 $k! \le e(k+1)(k/e)^k$。代入 $k = g + 1$：
+
 $$
 e^M - P_g(M) > \frac{1}{e(g+2)} \left(\frac{eM}{g+1}\right)^{g+1}.
 $$
+
 如果 $g + 1 \le eM$，那么 $\left(\frac{eM}{g+1}\right)^{g+1} \ge 1$，从而：
+
 $$
 e^M - P_g(M) > \frac{1}{e(g+2)} \ge \frac{1}{e(e(c')^2 \ln n + 1)} = \Omega\!\left(\frac{1}{\ln n}\right),
 $$
+
 对任意 $\gamma > 0$ 和足够大的 $n$，这都严格大于 $n^{-\gamma}$！因此必有 $g + 1 > eM = e(c')^2 \ln n$。
 
 **（2）整体缩放 $e^{-M}$ 后的初等下界：**
 假设 $0 \le g \le M/2$（且 $M \ge 1$）。若 $g = 0$，则 $e^{-M} P_0(M) = e^{-M} \le (2/e)^{M/2}$。若 $1 \le g \le M/2$，注意函数 $\psi(t) := (eM/t)^t$ 的对数为 $t(1 + \ln M - \ln t)$，其导数为 $\ln(M/t) > 0$（对 $0 < t < M$），故 $\psi(t)$ 在 $(0, M]$ 上严格递增。结合 $\ell! \ge (\ell/e)^\ell$（对 $\ell = 0$ 亦成立，$M^0/0! = 1 \le (eM/g)^g$ 因 $eM/g \ge 2e > 1$），每一项都满足 $M^\ell / \ell! \le (eM/g)^g$，于是：
+
 $$
 e^{-M} P_g(M) = \sum_{\ell=0}^{g} e^{-M} \frac{M^\ell}{\ell!}
 \le (g + 1) e^{-M} \left(\frac{eM}{g}\right)^g
 \le (g + 1) e^{-M} (2e)^{M/2}
 = (g + 1) \left(\frac{2}{e}\right)^{M/2}.
 $$
+
 因为 $2 < e \approx 2.71828$，所以 $2/e < 1$，而 $M = (c')^2 \ln n \to \infty$、$g + 1 = O(\ln n)$，因此上式趋于 $0$！对所有足够大的 $n$，都有 $e^{-M} P_g(M) < 1/2$，从而 $|1 - e^{-M} P_g(M)| > 1/2$。故必须有 $g > M/2 = \frac{(c')^2}{2}\ln n$。
 
 **（3）特征维数爆炸：**
 对任意正整数 $a \ge b \ge 1$，每个 $i \in \{0, \dots, b - 1\}$ 都满足 $\frac{a - i}{b - i} \ge \frac{a}{b}$（交叉相乘即 $ab - bi \ge ab - ai \iff ai \ge bi$，显然成立！），连乘即得：
+
 $$
 \binom{a}{b} = \prod_{i=0}^{b-1} \frac{a - i}{b - i} \ge \left(\frac{a}{b}\right)^b.
 $$
+
 因此 $\binom{d+g}{g} \ge \left(1 + \frac{d}{g}\right)^g = \exp\!\bigl(g \ln(1 + d/g)\bigr)$。考察函数 $h(t) := t \ln(1 + d/t)$（$t > 0$，固定 $d > 0$）：求导并令 $u := d/t > 0$，得：
+
 $$
 h'(t) = \ln(1 + u) - \frac{u}{1 + u} = \int_{0}^{u} \left(\frac{1}{1 + s} - \frac{1}{1 + u}\right) ds > 0.
 $$
+
 故 $h(t)$ 严格递增！代入 $g \ge \beta_0 \ln n$ 与 $d = c \ln n$：
+
 $$
 \binom{d + g}{g} \ge \exp\!\bigl(h(\beta_0 \ln n)\bigr) = \exp\!\bigl(\beta_0 \ln n \cdot \ln(1 + c/\beta_0)\bigr) = n^{\beta_0 \ln(1 + c/\beta_0)}.
 $$
-因 $c, \beta_0 > 0$，指数 $\beta_0 \ln(1 + c/\beta_0)$ 是严格大于 $0$ 的常数，即特征维数爆炸至 $n^{\Omega(1)}$！（注：该结论解释了为何多项式特征方法在 $B = \Theta(\sqrt{\ln n})$ 处失效；而真正排除**一切**真正亚二次算法则需要 Alman–Song 的 $\mathsf{SETH}$ 归约下界。）
+
+因 $c, \beta_0 > 0$，指数 $\beta_0 \ln(1 + c/\beta_0)$ 是严格大于 $0$ 的常数，即特征维数爆炸至 $n^{\Omega(1)}$！（注：该结论解释了为何多项式特征方法在 $B = \Theta(\sqrt{\ln n})$ 处失效；而真正排除**一切**真正亚二次算法则需要 Alman–Song 的 **$\mathsf{OV}$-条件归约下界（🟡）**。）
 :::
 :::
 
@@ -1113,6 +1287,7 @@ $$
 $$
 
 逐项合并幂级数（奇次项在第一括号抵消，偶次项在第二括号抵消）：
+
 - $\frac{1}{2}[\ln(1 - t) + \ln(1 + t)] = -\sum_{k=1}^{\infty} \frac{t^{2k}}{2k}$；
 - $\frac{t}{2}[\ln(1 + t) - \ln(1 - t)] = t \sum_{k=1}^{\infty} \frac{t^{2k-1}}{2k - 1} = \sum_{k=1}^{\infty} \frac{t^{2k}}{2k - 1}$。
 
@@ -1130,13 +1305,17 @@ $$
 
 **第 4 步：解出错误率下界。**
 联立第 2、3 步：
+
 $$
 s(n) \ge \frac{2}{\ln 2} \gamma^2 n \implies \gamma = \frac{1}{2} - \bar{\delta}(n) \le \sqrt{\frac{\ln 2}{2} \cdot \frac{s(n)}{n}}.
 $$
+
 移项即得：
+
 $$
 \delta(n) \ge \bar{\delta}(n) \ge \frac{1}{2} - \sqrt{\frac{\ln 2}{2} \cdot \frac{s(n)}{n}}.
 $$
+
 当 $s(n) = o(n)$ 时，$\frac{s(n)}{n} \to 0$，于是 $\delta(n) \ge \frac{1}{2} - o(1)$——即对任何常数 $\varepsilon > 0$，充分大的 $n$ 下错误率必定高于 $\frac{1}{2} - \varepsilon$！（注意：若将查询改为“任意 $k$ 比特值是否匹配目标”，甚至可以把下界加强到 $\Omega(n k)$。）
 :::
 :::
@@ -1151,6 +1330,7 @@ $$
 :::solution
 **方法一（愚弄集）：**
 选取对角线集合 $F := \{(x, x) : x \in \{0, 1, \dots, 2^n - 1\}\}$，目标值为 $z = 0$。
+
 1. **规模**：$|F| = 2^n$。
 2. **对角项**：对每个 $x$，有 $x \not> x$，故 $\mathsf{GT}_n(x, x) = 0$。
 3. **交叉项**：任取两个不同元素 $x \neq y$。由于整数集满足全序律（Trichotomy），要么 $x > y$（此时 $\mathsf{GT}_n(x, y) = 1 \neq 0$），要么 $y > x$（此时 $\mathsf{GT}_n(y, x) = 1 \neq 0$）。故至少有一个交叉项不等于 $0$！
@@ -1159,9 +1339,88 @@ $$
 
 **方法二（矩阵秩交叉验证）：**
 按升序 $0, 1, \dots, 2^n - 1$ 排列行和列，$M_{\mathsf{GT}_n}$ 是一个主对角线及其上方全为 $0$、主对角线下方全为 $1$ 的 $2^n \times 2^n$ 矩阵。删去全零的第 $0$ 行和全零的第 $2^n - 1$ 列后，剩下的 $(2^n - 1) \times (2^n - 1)$ 子阵恰好是**主对角线全为 $1$ 的下三角矩阵**！它的行列式为 $1$（在任意域 $\mathbb{F}$ 上均非零），故 $\operatorname{rank}_{\mathbb{F}}(M_{\mathsf{GT}_n}) = 2^n - 1$。由矩阵秩下界定理（见 4.3 节）直接给出（对 $n \ge 1$）：
+
 $$
 D(\mathsf{GT}_n) \ge \bigl\lceil \log_2\bigl((2^n - 1) + 1\bigr) \bigr\rceil = n
 $$
+
 （注：虽然秩下界这里只卡到 $n$、略逊愚弄集给出的 $n + 1$，但两者都能一眼锁死线性复杂度。顺便一提，如果放开随机化，Alice 与 Bob 可以用类似“带噪声二分查找”的协议在 $O(\log n)$ 比特内解出 $\mathsf{GT}_n$——你可以课后自己想想这怎么做！）
+:::
+:::
+
+:::exercise 练习 Q6（2026 核心逻辑检验）：$\neg\mathsf{ETH} \implies \neg\mathsf{SETH}$，但 $\neg\mathsf{SETH} \;\not\!\!\implies \neg\mathsf{OV}$
+假设存在一个确定性亚指数时间算法 $\mathcal{B}$，对任意含 $N$ 个变量的 $3\text{-CNF}$ 公式均可在 $2^{o(N)}$ 时间内判定其可满足性。
+
+1. **严格证明 $\neg\mathsf{ETH} \implies \neg\mathsf{SETH}$**：结合 IPZ 稀疏化引理（见 2.1 节），完整写出从 $k\text{-CNF}$ 到 $3\text{-CNF}$ 的子句拆分替换（并严格证明其**双方向可满足等价性**），处理所有边界情形（空子句、空公式、宽度 $w \le 3$ 的子句、以及 $2^{o(N)}$ 的量词定义），证明对一切固定整数 $k \ge 3$ 均有 $s_k = 0$，从而 $\mathsf{SETH}$ 不成立。
+2. **严格辨析为何无法由此推出 $\mathsf{OV}_{N, d} \in O(N^{2-\varepsilon})$**：请分别给出①命题逻辑论证（针对 Williams 2005 归约的方向）；② Tseitin 编码的变量膨胀计算；③ 为什么无法把 $\mathsf{OV}_{N, d}$ 压缩为仅含 $n = 2\log_2 N$ 个变量的 $3\text{-CNF}$（提示：比较公式总数与输入总数）。
+
+:::hint
+第 1 问：设 $\mathcal{B}$ 运行时间为 $O(2^{\alpha(N) N})$ 且 $\lim_{N \to \infty} \alpha(N) = 0$。对任意 $\varepsilon \in (0, 1)$ 与固定 $k \ge 3$，先取 $\eta = \varepsilon/2$ 稀疏化，再把宽度 $w \ge 4$ 的子句拆分并验证当所有原文字均为假时辅助变量链必然推出矛盾，反之任一原文字 $l_j = 1$ 时显式给出 $z_1, \dots, z_{w-3}$ 的赋值！第 2 问：注意 $n = 2\log_2 N$ 个变量上最多只有 $(2n)^3 = O(\log^3 N)$ 个不同的 $3$-文字子句！
+:::
+
+:::solution
+**第 1 问：严格证明 $\forall k \ge 3,\; s_k = 0$（从而 $\neg\mathsf{SETH}$）**
+
+先精确展开假设：$\mathcal{B}$ 在 $N$ 变量 $3\text{-CNF}$ 上的运行时间满足 $T_{\mathcal{B}}(N) \le c_0 \cdot 2^{\alpha(N) N}$（其中 $c_0 > 0$ 为常数，且 $\lim_{N \to \infty} \alpha(N) = 0$）。对于任意常数 $\delta > 0$，必存在阈值 $N_0(\delta)$，使得对一切 $N \ge N_0(\delta)$ 有 $\alpha(N) \le \delta$；而对有限个 $N < N_0(\delta)$，运行时间受常数 $C_0(\delta) := \max_{N < N_0(\delta)} T_{\mathcal{B}}(N)$ 控制。故对一切 $N \ge 1$ 均有：
+
+$$
+T_{\mathcal{B}}(N) \le \max(c_0, C_0(\delta)) \cdot 2^{\delta N} = O_\delta(2^{\delta N}).
+$$
+
+现任取固定整数 $k \ge 3$ 与任意常数 $\varepsilon \in (0, 1)$。我们构造判定 $n$ 变量 $k\text{-CNF}$ 公式 $\varphi$ 的确定性算法：
+
+1. **预处理**：在 $\operatorname{poly}(n)$ 时间内删除重复子句与永真子句（同时含某变量的正负文字）。若出现空子句则返回 UNSAT；若子句为空集则返回 SAT。
+2. **IPZ 稀疏化**：取 $\eta := \varepsilon / 2 > 0$，调用稀疏化引理（见 2.1 节）。在 $O(2^{(\varepsilon/2)n}\operatorname{poly}(n))$ 时间内得到 $t \le 2^{(\varepsilon/2)n}$ 个 $k\text{-CNF}$ 公式 $\varphi_1, \dots, \varphi_t$，每个含 $n$ 个变量、至多 $m_\ell \le C(k, \varepsilon/2) n$ 条子句，且 $\varphi$ 可满足当且仅当存在 $\ell \in [t]$ 使 $\varphi_\ell$ 可满足。
+3. **子句宽度拆分（严格等价性验证）**：固定某个 $\varphi_\ell$。若某条子句宽度 $w \le 3$（含单文字、双文字、三文字子句），原样保留；若某条子句宽度 $w \ge 4$，写成 $C = (l_1 \lor l_2 \lor \cdots \lor l_w)$，引入 $w - 3$ 个全新的辅助变量 $z_1, \dots, z_{w-3}$（不同子句使用互不相同的辅助变量），替换成 $w - 2$ 条宽度恰好为 $3$ 的子句：
+
+$$
+C' := (l_1 \lor l_2 \lor z_1) \land (\neg z_1 \lor l_3 \lor z_2) \land \cdots \land (\neg z_{w-4} \lor l_{w-2} \lor z_{w-3}) \land (\neg z_{w-3} \lor l_{w-1} \lor l_w).
+$$
+
+检验双向等价性（对任意原变量赋值 $\sigma$）：
+
+- **（$\Leftarrow$）若存在 $z$ 使 $(\sigma, z)$ 满足 $C'$，则 $\sigma$ 必满足 $C$**：反证，假设 $\sigma$ 把 $l_1, \dots, l_w$ 全赋为 $0$。则第 1 条子句 $(0 \lor 0 \lor z_1)$ 迫使 $z_1 = 1$；依归纳，若 $z_{r-1} = 1$，则第 $r$ 条子句 $(\neg 1 \lor 0 \lor z_r)$ 迫使 $z_r = 1$（$2 \le r \le w - 3$）；最终 $z_{w-3} = 1$，导致最后一条子句 $(\neg 1 \lor 0 \lor 0) = 0$，矛盾！
+- **（$\Rightarrow$）若 $\sigma$ 满足 $C$，则存在 $z$ 使 $(\sigma, z)$ 满足 $C'$**：取使 $\sigma(l_j) = 1$ 成立的某个下标 $j \in \{1, \dots, w\}$，按三种情形显式赋值：
+  - 若 $j \in \{1, 2\}$：令 $z_1 = \cdots = z_{w-3} = 0$。第 1 条由 $l_j = 1$ 满足；其余各条均含 $\neg z_{r-1} = 1$ 而满足。
+  - 若 $j \in \{w - 1, w\}$：令 $z_1 = \cdots = z_{w-3} = 1$。最后一条由 $l_j = 1$ 满足；此前各条均含 $z_r = 1$ 而满足。
+  - 若 $3 \le j \le w - 2$：令 $z_1 = \cdots = z_{j-2} = 1$ 且 $z_{j-1} = \cdots = z_{w-3} = 0$。前 $j - 2$ 条均含 $z_r = 1$；第 $j - 1$ 条 $(\neg z_{j-2} \lor l_j \lor z_{j-1})$ 由 $l_j = 1$ 满足；第 $j$ 条及以后（包括最后一条）均含 $\neg z_{r-1} = 1$（因 $r - 1 \ge j - 1$）而满足！
+
+由于各子句辅助变量互不相交，合并得到与 $\varphi_\ell$ 等可满足的 $3\text{-CNF}$ 公式 $\psi_\ell$，构建耗时 $\operatorname{poly}(n)$。
+
+4. **变量数上界与时间核算**：每条子句至多引入 $k - 3$ 个新变量，故 $\psi_\ell$ 的变量数为：
+
+$$
+N_\ell \le n + (k - 3) C(k, \varepsilon/2) n =: K_{k, \varepsilon} n,
+$$
+
+其中 $K_{k, \varepsilon} \ge 1$ 不依赖 $n$。选取 $\delta := \frac{\varepsilon}{4 K_{k, \varepsilon}} > 0$，调用 $\mathcal{B}(\psi_\ell)$ 的单次耗时为 $O_{k,\varepsilon}(2^{\delta N_\ell}) = O_{k,\varepsilon}(2^{(\varepsilon/4)n})$。汇总稀疏化与全部 $t \le 2^{(\varepsilon/2)n}$ 个子公式：
+
+$$
+T(n) = O_{k,\varepsilon}\!\left(2^{(\varepsilon/2)n} \operatorname{poly}(n)\right) + 2^{(\varepsilon/2)n} \cdot O_{k,\varepsilon}\!\left(\operatorname{poly}(n) + 2^{(\varepsilon/4)n}\right) = O_{k,\varepsilon}\!\left(2^{(3\varepsilon/4)n}\operatorname{poly}(n)\right) = O_{k,\varepsilon}\!\left(2^{\varepsilon n}\right).
+$$
+
+因对每个固定 $k \ge 3$ 和每个 $\varepsilon \in (0, 1)$ 上式皆成立，故 $s_k = \inf\{\delta > 0 : k\text{-SAT} \in O(2^{\delta n})\} = 0$。于是 $\lim_{k \to \infty} s_k = 0 \neq 1$，$\mathsf{SETH}$ 被彻底推翻！
+
+（细微补注：常数 $K_{k, \varepsilon}$ 依赖 $k$ 与 $\varepsilon$，因此本证明直接否定 $\mathsf{SETH}$ 的定义——甚至对任意固定 $\varepsilon = 0.9999$ 都有 $\forall k, k\text{-SAT} \in O_k(2^{(1-\varepsilon)n})$——而无需假定一个不依赖 $k$ 的统一算法常数。）
+
+**第 2 问：为什么推不出 $\mathsf{OV}_{N, d} \in O(N^{2-\varepsilon})$？**
+
+1. **命题逻辑障碍（否定前件谬误）**：Williams（2005）定理是单向蕴含：$\bigl(\exists \varepsilon > 0,\; \mathsf{OV}_{N, d} \in O(N^{2-\varepsilon} \operatorname{poly}(d))\bigr) \implies \neg\mathsf{SETH}$，即等价逆否式 $\mathsf{SETH} \implies \mathsf{OV}\text{-Hardness}$。在 $A \implies B$ 中，已知前提 $A$（$\mathsf{SETH}$）为假，逻辑上对结论 $B$（$\mathsf{OV}$ 不存在真正亚二次算法）不产生任何约束！
+2. **Tseitin 编码的变量膨胀障碍**：尝试反方向归约——把 $\mathsf{OV}_{N, d}$ 实例 $(A, B)$ 编码为电路“输入索引 $u, v \in [N]$，读取向量 $a_u, b_v \in \{0, 1\}^d$，判定 $\sum_{r=1}^d a_{u,r} b_{v,r} = 0$”，再用 Tseitin 变换转为等价 $3\text{-CNF}$。该电路必须硬编码 $A, B$ 的全部 $2Nd$ 个输入比特，故电路规模及产生的 $3\text{-CNF}$ 变量数至少为 $n' = \Omega(Nd)$。将 $n'$ 代入 $2^{o(n')}$ 算法，得到耗时 $2^{o(Nd)}$——对任意非退化增长函数，这都远大于朴素双重循环的 $O(N^2 d)$（例如若 $d = \log^2 N$ 且算法时间为 $2^{n'/\sqrt{\log n'}}$，则耗时为 $2^{\Omega(N \log^{3/2} N)}$，是指数级惨败！）。
+3. **无辅助变量压缩的计数障碍**：若试图绕开辅助变量，把输入列表 $B$（或其代表的谓词 $f_B(u) := \exists b \in B : \langle a_u, b \rangle = 0$）压缩成**仅含 $n = O(\log N)$ 个变量**的 $3\text{-CNF}$ 公式再交给 $\mathcal{B}$ 判定，我们来数个数！在 $n = c\log_2 N$ 个布尔变量上，不同的文字有 $2n$ 个，不同的至多 $3$-文字子句总数不超过 $1 + 2n + (2n)^2 + (2n)^3 = O(n^3)$ 条。因此，**所有互不相同的 $n$ 变量 $3\text{-CNF}$ 公式总数**至多为：
+
+$$
+2^{O(n^3)} = 2^{O(\log^3 N)}.
+$$
+
+另一方面，哪怕只取 $d = 2m$（$m := \lceil \log_2 N \rceil$），为每个 $i \in [N]$ 构造平衡向量 $u_i := (\operatorname{bin}(i-1), \overline{\operatorname{bin}(i-1)}) \in \{0, 1\}^{2m}$ 及互补向量 $\bar{u}_i := \mathbf{1}_d - u_i$（其中 $\operatorname{bin}(i-1)$ 为 $m$ 位二进制编码，$\overline{\operatorname{bin}(i-1)}$ 为逐位取反），则每个 $u_i, \bar{u}_i$ 恰好含 $m \ge 1$ 个 $1$，从而 $\langle u_i, \bar{u}_j \rangle = 0 \iff u_i = u_j \iff i = j$，且与全一向量 $\mathbf{1}_d$ 的内积恒 $\ge m \ge 1$。对任意子集 $S \subseteq [N]$，构造列表 $B_S := \{\bar{u}_i : i \in S\}$（其余位置补 $\mathbf{1}_d$ 至规模 $N$），并测试单元素列表 $A_{\{i\}} := \{u_i\}$（其余位置补 $\mathbf{1}_d$）：
+
+$$
+\mathsf{OV}(A_{\{i\}}, B_S) = 1 \iff i \in S.
+$$
+
+这给出了 $2^N$ 个在测试族 $\{A_{\{i\}}\}_{i \in [N]}$ 上两两可区分的布尔函数 $f_S(i) := \mathbf{1}[i \in S]$！因 $2^N \gg 2^{O(\log^3 N)}$，**任何把 $\mathsf{OV}$ 实例的数据表 $B$ 无损编码为 $O(\log N)$ 变量 $3\text{-CNF}$ 的方案在信息论上都绝对不可能**（当然，归约也不可能在 $o(N^2)$ 时间内自己先把答案算出来再吐出一个常数 SAT/UNSAT 公式；而改用宽度 $k = \Theta(\log N)$ 的变宽 CNF，又会使 IPZ 稀疏化常数 $C(k, \varepsilon)$ 随 $k$ 爆炸，同样无法调用固定 $k$ 的亚指数算法）。
+
+综上，**$\mathsf{OV}$ 假设截至 2026 年 12 月依然严格独立开放（🟡）**。
 :::
 :::

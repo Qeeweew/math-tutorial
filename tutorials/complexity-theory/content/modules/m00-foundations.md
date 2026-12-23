@@ -1,6 +1,6 @@
 传统计算复杂性理论课程通常会在开篇花三到四周做大量形式语言体操：最小化 DFA、构造 PDA、反复套用泵引理（Pumping Lemma），再花一周把多带图灵机一格一格搬运到单带图灵机上。对有计算机科学或 AI 工程背景的学习者而言，这套路线不仅枯燥，而且严重偏离现代主线——我们在真正关心的 Transformer 并行深度、可验证奖励（RLVR）、统计-计算鸿沟与密码学水印里，几乎不会用到泵引理。
 
-本重构版课程选择**极简图灵机、直击资源边界**：我们只把图灵机当作“定义时间与空间资源的最小标尺”，跳过冗长的自动机分类学，在第 0 模块就立即解锁本书的第一个核心证明原语——**对角化与自指（Diagonalization & Self-Reference）**。你将亲手走完从 Cantor 不可数性、停机问题到**时间层级定理**的完整无跳步证明，再用分治思想攻克空间复杂性的里程碑 **Savitch 定理**。
+本重构版课程选择**极简图灵机、直击资源边界**：我们只把图灵机当作“定义时间与空间资源的最小标尺”，跳过冗长的自动机分类学，在第 0 模块就立即解锁本书的第一个核心证明原语——**对角化与自指（Diagonalization & Self-Reference）**。你将亲手走完从 Cantor 不可数性、停机问题到**时间层级定理**的完整无跳步证明，再用分治思想攻克空间复杂性的里程碑 **Savitch 定理**，并一路推进至 2024–2026 年轰动学界、击穿半世纪壁垒的 **Cook–Mertz 催化树求值**与 **Ryan Williams 平方根空间模拟定理**。
 
 ---
 
@@ -583,9 +583,171 @@ $$
 
 ---
 
-## 5. AI 时代映射与方法论边界
+## 5. 60 年时空壁垒的击穿：从 HPV 到 Cook–Mertz 与 Ryan Williams 平方根空间模拟
 
-:::ai-bridge Test-Time Compute、时间层级与对角化的天花板
+上一节我们看到，时间层级与空间层级各自独立成立；但一个更根本的交叉问题是：**对于一台运行 $t(n)$ 步的确定性多带图灵机，究竟最少需要多少工作空间才能模拟它？** 自 1965 年 Hartmanis–Stearns 建立时间-空间框架以来，这个经典问题悬置了整整 60 年；特别是 1975 年建立的 $t/\log t$ 上界更是卡死整整 **50 年**，直到 2024–2026 年被**催化计算（Catalytic Computation）**彻底击穿！
+
+### 5.1 五十年的壁垒：Hopcroft–Paul–Valiant 定理（1975）🟢
+
+最平凡的模拟是 $\mathsf{DTIME}(t(n)) \subseteq \mathsf{DSPACE}(t(n))$（一台运行 $t$ 步的图灵机，每条工作带最多访问 $t$ 格）。能否**严格**省下空间？1975 年，**Hopcroft、Paul 与 Valiant（HPV, FOCS 1975 / JACM 1977）**给出了第一个非平凡节省：
+
+:::theorem Hopcroft–Paul–Valiant（HPV）定理（1975）🟢
+对任意多带确定性图灵机以及时间可构造函数 $t(n) \ge n$，都有
+$$
+\mathsf{DTIME}\bigl(t(n)\bigr) \subseteq \mathsf{DSPACE}\!\left(\frac{t(n)}{\log t(n)}\right).
+$$
+:::
+
+HPV 的核心工具是至今仍在发光的**分块对齐图灵机（Block-Respecting Turing Machine）**：把 $t$ 步计算切分成 $B = \Theta(t/b)$ 个长度为 $b$ 的**时间块**，把每条磁带切分成每段 $b$ 格的**磁带块**，使得每个时间块内各磁头不跨出所在磁带块（仅在块边界向相邻块移动 $\{-1, 0, +1\}$）。由此构成一张**块依赖有向无环图（DAG）**：共有 $B$ 个顶点，每个顶点入度至多为常数 $d = k + 1$（仅依赖上一个时间块，以及各条磁带上一次访问同一磁带块的时间块）。
+
+HPV 随后用图论中的**卵石博弈引理（Pebbling Lemma）**证明：任何 $B$ 个顶点、入度有界的有向无环图，都能用 $O(B / \log B)$ 枚卵石完成求值。但每枚卵石需要存下整个时间块的状态与磁带内容，占用 $\Theta(b)$ 比特！于是总空间是：
+$$
+O\!\left(b \cdot \frac{B}{\log B}\right) = O\!\left(b \cdot \frac{t/b}{\log(t/b)}\right) = O\!\left(\frac{t}{\log(t/b)}\right).
+$$
+致命的抵消清晰可见：**分子上的块长 $b$ 与分母上的 $b$ 彻底相消了！** 即使把块长拉大到 $b = \sqrt{t}$，也仅仅让分母变成 $\log(\sqrt{t}) = \frac{1}{2}\log t$，常数因子 $1/2$ 毫无渐近帮助。正是这道乘法耦合墙，让一般多带图灵机的时空模拟在 $O(t/\log t)$ 处凝固了整整 **50 年**。
+
+### 5.2 催化计算与 Cook–Mertz（STOC 2024）：树求值的空间大跳水 🟢
+
+破局来自一个乍看违背直觉的问题——**树求值问题（Tree Evaluation Problem, `TreeEval`）**：给定一棵高度为 $h$、扇入为常数 $d$（典型取 $d = 2$ 的满二叉树）的树，每个叶子存放一个 $b$ 比特串 $x_\ell \in \{0,1\}^b$，每个内部节点 $v$ 定义一个函数 $F_v : (\{0,1\}^b)^d \to \{0,1\}^b$（在显式版本中以真值表输入，在隐式版本中由小空间算法实时算出），目标是输出根节点的 $b$ 比特值。
+
+用朴素 DFS 递归求值时，栈深为 $h$，每层最多要记住 $d - 1$ 个已算完的孩子值（各占 $b$ 比特），总空间为 $\Theta(d h b)$。当取 $d = 2$ 且 $h, b = \Theta(\log n)$（显式输入规模 $n = \Theta(2^h \cdot 2^{2b} \cdot b)$）时，朴素 DFS 耗费 $O(\log^2 n)$ 空间。自 2009 年 Cook 等人提出以来，学界长期猜想 `TreeEval` 必须花费 $\Omega(\log^2 n)$ 空间，甚至把它视作分离 $\mathsf{L}$ 与 $\mathsf{P}$ 的头号候选问题！
+
+2024 年，**James Cook 与 Ian Mertz（STOC 2024）** 🟢 用**催化计算（Catalytic Computation）**彻底炸碎了这一猜想：
+
+:::theorem Cook–Mertz 树求值定理（STOC 2024）🟢
+显式输入的树求值问题 `TreeEval` 存在确定性算法，空间复杂度仅为
+$$
+O(\log n \cdot \log\log n) \quad \text{（而非猜想中的 } \Omega(\log^2 n)\text{）}.
+$$
+（随后 Oded Goldreich 在 2024 年进一步揭示其代数核心可极简地归结为单变量多项式插值与可逆寄存器复用；在面向**隐式**树求值、节点值长 $b$ 比特、固定扇入 $d$ 与高度 $h$ 的参数化精细版本中，空间开销从乘法 $\Theta(dhb)$ 塌缩为近似加法 $O\bigl(d b + h \log(d b)\bigr)$。）
+:::
+
+:::insight 什么是“催化计算”？把写满未知旧数据的“脏内存”当可逆草稿纸！
+催化计算（由 Buhrman–Cleve–Koucký–Loff–Speelman 在 STOC 2014 正式提出）允许机器除了少量**干净**工作空间外，再借用一块巨大的**催化磁带（Catalytic Tape）**——上面写满了**完全未知、任意不可压缩的旧数据** $\tau$（就像你借用了别人塞满照片的硬盘作为临时草稿纸）。你可以任意读写、修改 $\tau$，**但唯一铁律是：停机时必须把每一个比特精准恢复为原来的 $\tau$，分毫不差！**
+
+未知旧数据居然能帮上忙？只需看一眼这个 100% 初等、10 秒可验的**可逆乘加恒等式**（在任意环或有限域上）：设三个催化寄存器 $(R_1, R_2, R_3)$ 初始存着未知旧数据 $(\tau_1, \tau_2, \tau_3)$，子程序允许我们执行“就地累加/减回”操作 $R_1 \leftarrow R_1 \pm a$ 与 $R_2 \leftarrow R_2 \pm b$。我们想把乘积 $ab$ 累加进 $R_3$，同时把 $R_1, R_2$ 精准恢复原样，只需交替执行：
+$$
+(\tau_1 + a)(\tau_2 + b) - \tau_1(\tau_2 + b) - (\tau_1 + a)\tau_2 + \tau_1 \tau_2 = ab!
+$$
+展开核对：$a\tau_2$、$\tau_1 b$ 和 $\tau_1\tau_2$ 全部**精准抵消**，无论未知旧数据 $\tau_1, \tau_2$ 是什么！结束时 $R_1 = \tau_1$、$R_2 = \tau_2$ 毫发无损，而 $R_3$ 恰好变成 $\tau_3 + ab$。
+
+Cook–Mertz 的惊人巧思正是把树上每个节点的局部函数 $F_v(u_1, \dots, u_d)$ 视作有限域上的低次插值多项式，**把子节点的值直接“叠写”进同一组常数个 $O(b)$ 比特催化寄存器里**，循环遍历插值点并线性累加消去交叉项——算完父节点时，所有催化寄存器像魔术一样恢复为初始未知状态，**无需为树上每一层 $h$ 都单独复印一份 $O(b)$ 比特的栈帧！**
+:::
+
+### 5.3 Ryan Williams（STOC 2025 Best Paper / JACM 2026）：平方根空间模拟定理 🟢
+
+Cook–Mertz 定理发表仅仅一年后，**Ryan Williams（STOC 2025 Best Paper / JACM 2026）** 🟢 投下了一枚改写教科书的核弹《*Simulating Time With Square-Root Space*》：将卡了整整 50 年的 $t/\log t$ 指数级压缩至**平方根级别** $\sqrt{t \log t}$！
+
+:::theorem Ryan Williams 平方根空间模拟定理（STOC 2025 Best Paper / JACM 2026）🟢
+对任意多带确定性图灵机以及时间可构造函数 $t(n) \ge n$，都有
+$$
+\mathsf{DTIME}\bigl(t(n)\bigr) \subseteq \mathsf{DSPACE}\!\left(\sqrt{t(n)\log t(n)}\right).
+$$
+（即便 $t(n) \ge n$ 未必事先时间可构造，也可外层倍增试探界 $t = 2, 4, 8, \dots$ 直至停机；作为重要衍生推论，规模为 $s$ 的有界扇入布尔电路也可在 $\sqrt{s} \cdot \operatorname{polylog}(s)$ 空间内求值。）
+:::
+
+下面我们完整推导其两大核心骨架——**(1) 块大小平衡如何导出 $O(\sqrt{t \log t})$**，以及 **(2) 首次一般多项式级时空分离的零跳步 4 行证明**。
+
+#### 骨架一：时间块图与隐式 `TreeEval` 归约蓝图
+
+固定一台 $k$ 带确定性图灵机 $M$（$k \ge 2$ 为常数）及输入 $x$（$|x| = n$），设运行时间至多为 $t = t(n) \ge n$。选取待定块大小参数 $b$（$1 \le b \le t$）：
+
+1. **分块对齐（复用 HPV 1975）**：在常数倍时间开销 $O(t)$ 内，将 $M$ 的计算划分为 $B = \Theta(t/b)$ 个**时间块**（每块恰含 $b$ 步），并将每条磁带划分为连续 $b$ 格的**磁带块**，确保每个时间块内磁头绝不越出当前磁带块，仅在块边界向相邻块移动 $\Delta_{i,r} \in \{-1, 0, +1\}$。
+2. **外层枚举磁头位移轨迹 $\tau$**：外层循环依次枚举所有可能的块级磁头位移轨迹 $\tau = (\Delta_{i,r}) \in \{-1, 0, +1\}^{k \times B}$。因带数 $k$ 为常数，存储一整条轨迹 $\tau$ 仅占
+$$
+O(k \cdot B) = O\!\left(\frac{t}{b}\right) \text{ 比特}.
+$$
+   一旦 $\tau$ 固定，**块依赖 DAG $G_\tau$** 就完全被静态锁定了：
+   - 顶点数为 $B = \Theta(t/b)$，对应时间块 $i = 1, \dots, B$；
+   - 每个顶点 $i$ 的入度至多为常数 $d = k + 1$：其一为紧邻前一时间块 $i - 1$（提供当前控制状态与 $k$ 个磁头的块内偏移）；其余至多 $k$ 个前驱为各磁带 $r \in \{1,\dots,k\}$ 上**最近一次**访问同一磁带块的更早时间块 $j_r < i$（注意：**无需存一张邻接表！** 只需从 $i$ 沿 $\tau$ 逆向累加带 $r$ 的位移 $\Delta$，首次归零处便是 $j_r$，仅耗 $O(\log B) = O(\log(t/b))$ 临时空间；若不存在，则直接从只读输入带对应 $b$ 格或全空白 $\sqcup^b$ 初始化）；
+   - 每个顶点 $i$ 的输出“块摘要”包含：块末控制状态（$O(1)$ 比特）、$k$ 个块内磁头偏移（$O(k \log b)$ 比特）、本块访问的 $k$ 个磁带块更新后的内容（$O(k b)$ 比特），外加 $1$ 个合法性标志位（验证所有前驱合法、且真实模拟 $b$ 步后各磁头未提前越界并在块末恰好沿 $\tau$ 指定方向离开）。于是每个节点的值长度严格为
+$$
+\beta = O(k b) = O(b) \text{ 比特}.
+$$
+3. **展开为隐式 `TreeEval` 并套用 Cook–Mertz 催化压缩**：概念上，从最终时间块 $B$ 出发沿依赖前驱向回展开 $G_\tau$，就得到一棵高度 $h \le B = \Theta(t/b)$、扇入 $d = k + 1$、节点值比特长 $\beta = O(b)$ 的树（树虽有多达 $d^h$ 个叶节点，但**绝不显式存进内存**——每当算法查询某内部节点函数 $F_v$ 时，只需利用当前 $O(b + \log t)$ 临时空间把 $M$ 原地模拟 $b$ 步即可即时算出）。对这棵隐式树调用参数化 Cook–Mertz 催化求值算法（**诚实边界说明**：如何将 $b$ 比特值紧凑打包进有限域元素、如何在无额外 $O(h b)$ 栈帧开销下实现催化寄存器的精确插值与无损还原，完整底层编码细节见 Cook–Mertz STOC 2024 与 Williams STOC 2025 / JACM 2026 原文），全部工作空间由三部分**相加**而成：
+   - **催化寄存器区**（只需常数倍于节点值长 $d \cdot \beta$）：$O(b)$ 比特；
+   - **跨 $h$ 层的递归路径与插值索引**（每层占 $O(\log(d \beta))$ 比特）：$O\bigl(h \log(d \beta)\bigr) = O\bigl(\frac{t}{b} \log b\bigr)$ 比特；
+   - **外层轨迹 $\tau$ 与单块模拟草稿区**：$O\bigl(\frac{t}{b} + b + \log t\bigr)$ 比特。
+4. **块大小平衡（精确 AM–GM 推导）**：因为 $\log b \le \log t$ 且 $1 \le \log t$（对 $t \ge 2$），把全部三项合并为极干净的加法上界：
+$$
+S(b) = O\!\left(b + \frac{t}{b}\log t\right).
+$$
+   由均值不等式（AM–GM），对任意 $b > 0$，
+$$
+b + \frac{t \log t}{b} \ge 2\sqrt{b \cdot \frac{t \log t}{b}} = 2\sqrt{t \log t},
+$$
+   且等号**恰好**在两项相等时取得：$b = \frac{t \log t}{b} \iff b^2 = t \log t$！因此取最优块长
+$$
+b^* := \left\lceil \sqrt{t \log t} \right\rceil = \Theta\!\left(\sqrt{t \log t}\right)
+$$
+   （当 $t$ 充分大时显然满足 $1 \le b^* \le t$），代回即得
+$$
+S(b^*) = O\!\left(\sqrt{t \log t} + \frac{t}{\sqrt{t \log t}} \cdot \log t\right) = O\!\left(\sqrt{t \log t}\right)!
+$$
+   外层只要在枚举到的某条轨迹 $\tau$ 上看到根节点摘要合法且结束于接受状态 $q_{\mathrm{acc}}$，即输出 $1$；全部轨迹枚举完毕仍未接受，即输出 $0$。
+
+:::insight 一眼看懂 50 年飞跃：从“相乘”到“相加”
+把 HPV 与 Williams 的空间公式并排放在一起，震撼感扑面而来：
+- **HPV（1975）**：$O\!\left(b \cdot \dfrac{t/b}{\log(t/b)}\right)$ —— 卵石数 $\times$ 块大小，$b$ 被无情抵消，卡死 $O(t/\log t)$；
+- **Williams（2025）**：$O\!\left(b + \dfrac{t}{b}\log t\right)$ —— 催化寄存器（**只存一份 $O(b)$**）$+$ 递归索引（$\frac{t}{b}\log t$），乘法变成加法，AM–GM 立刻把空间砸到 $O(\sqrt{t \log t})$！
+:::
+
+#### 骨架二：推论——首次一般多项式级时空分离！
+
+这一模拟定理之所以引发震动，是因为它立刻配合第 4.3 节的**确定性空间层级定理**，给出了确定性线性空间与近二次时间之间的首次一般多项式分离！
+
+:::corollary 线性空间对确定性时间的近二次下界（Williams, STOC 2025 / JACM 2026）🟢
+存在一个可在确定性线性空间内判定的显式语言 $L^* \in \mathsf{DSPACE}(n)$，使得对**任意** $\varepsilon > 0$，都有 $L^* \notin \mathsf{DTIME}(n^{2-\varepsilon})$。特别地，对任意 $\varepsilon > 0$，
+$$
+\mathsf{DSPACE}(n) \not\subseteq \mathsf{DTIME}(n^{2-\varepsilon}).
+$$
+:::
+
+:::proof 完整零跳步证明（空间层级定理 + 平方根空间模拟）
+先看最精炼的 4 行版本（针对固定 $\varepsilon \in (0, 1)$ 的有理数 $\varepsilon$）：若假设 $\mathsf{DSPACE}(n) \subseteq \mathsf{DTIME}(n^{2-\varepsilon})$，套用 Williams 模拟定理立得
+$$
+\mathsf{DSPACE}(n) \subseteq \mathsf{DTIME}(n^{2-\varepsilon}) \subseteq \mathsf{DSPACE}\!\left(\sqrt{n^{2-\varepsilon}\log(n^{2-\varepsilon})}\right) = \mathsf{DSPACE}\!\left(n^{1-\varepsilon/2}\sqrt{\log n}\right).
+$$
+由于 $\varepsilon/2 > 0$，有 $n^{1-\varepsilon/2}\sqrt{\log n} = o(n)$，直接与确定性空间层级定理 $\mathsf{DSPACE}(n^{1-\varepsilon/2}\sqrt{\log n}) \subsetneq \mathsf{DSPACE}(n)$ 矛盾！
+
+下面把量词顺序、无理数 $\varepsilon$ 与时间可构造性全部焊死，证明更强的**单个显式语言 $L^*$ 同时打败所有 $\varepsilon > 0$**：
+
+**第一步（构造显式 $L^*$）**：令 $s(n) := n$，$f_0(1) := 1$ 且对 $n \ge 2$ 令 $f_0(n) := \lfloor n / \log n \rfloor$。显然 $s(n) = n$ 空间可构造且 $n \ge \log n$（$n \ge 1$），又 $f_0(n) / n \le 1/\log n \to 0$，即 $f_0(n) = o(n)$。由第 4.3 节确定性空间层级定理的对角化构造，存在一个显式语言 $L^* \in \mathsf{DSPACE}(n)$，满足 $L^* \notin \mathsf{DSPACE}(f_0(n))$。
+
+**第二步（反证 $L^* \notin \mathsf{DTIME}(n^{2-\varepsilon})$）**：任取实数 $\varepsilon > 0$，假设 $L^* \in \mathsf{DTIME}(n^{2-\varepsilon})$。挑选一个有理数 $\varepsilon' \in \bigl(0, \min(\varepsilon, 1)\bigr)$，则 $1 < 2 - \varepsilon' < 2$ 且 $n^{2-\varepsilon} \le n^{2-\varepsilon'}$。令 $t(n) := \lceil n^{2-\varepsilon'} \rceil$：因 $2 - \varepsilon'$ 为大于 $1$ 的有理数，$t(n)$ 是时间可构造函数且满足 $t(n) \ge n$，并有 $L^* \in \mathsf{DTIME}(t(n))$。
+
+套用 Williams 平方根空间模拟定理：
+$$
+L^* \in \mathsf{DSPACE}\!\left(\sqrt{t(n)\log t(n)}\right).
+$$
+对所有 $n \ge 2$，因 $n^{2-\varepsilon'} \ge n \ge 2$，有 $t(n) \le n^{2-\varepsilon'} + 1 \le 2 n^{2-\varepsilon'} \le 2 n^2$，故 $\log t(n) \le 1 + 2\log n \le 3\log n$。代回根号得
+$$
+\sqrt{t(n)\log t(n)} \le \sqrt{2 n^{2-\varepsilon'} \cdot 3 \log n} = \sqrt{6} \cdot n^{1-\varepsilon'/2}\sqrt{\log n}.
+$$
+吸收常数 $\sqrt{6}$ 后，$L^* \in \mathsf{DSPACE}\bigl(n^{1-\varepsilon'/2}\sqrt{\log n}\bigr)$。
+
+**第三步（导出矛盾）**：计算与 $f_0(n) = \lfloor n / \log n \rfloor$ 的渐近比值（对 $n \ge 4$，有 $n/\log n \ge 2$，故 $f_0(n) \ge \frac{n}{2\log n}$）：
+$$
+\frac{n^{1-\varepsilon'/2}\sqrt{\log n}}{f_0(n)} \le \frac{2 (\log n)^{3/2}}{n^{\varepsilon'/2}} \xrightarrow{n \to \infty} 0
+$$
+（取对数得 $\log 2 + \frac{3}{2}\log\log n - \frac{\varepsilon'}{2}\log n \to -\infty$，因为 $\varepsilon'/2 > 0$）。故 $n^{1-\varepsilon'/2}\sqrt{\log n} = o(f_0(n))$，特别地 $L^* \in \mathsf{DSPACE}(f_0(n))$，与第一步矛盾！证毕。
+
+*（精化注记：把 $t(n)$ 换成 $n^2 / (\log n)^{1+\delta}$ 对任意 $\delta > 0$，同样可得 $\sqrt{t(n)\log t(n)} = O\bigl(n / (\log n)^{\delta/2}\bigr) = o(n)$，即 $\mathsf{DSPACE}(n) \not\subseteq \mathsf{DTIME}\bigl(n^2 / (\log n)^{1+\delta}\bigr)$！）*
+:::
+
+| 里程碑 / 悬案 | 定量边界或断言 | 2026.12 状态 | 核心机制 / 定位 |
+| :--- | :--- | :--- | :--- |
+| Hopcroft–Paul–Valiant（1975） | $\mathsf{DTIME}(t) \subseteq \mathsf{DSPACE}(t/\log t)$ | 🟢 经典定论 | 分块对齐 + DAG 卵石博弈（$b$ 分子分母相消） |
+| Cook–Mertz（STOC 2024） | `TreeEval` 空间压至 $O(\log n \log\log n)$ | 🟢 顶会定论 | 催化计算 + 多项式插值（打破 $\Omega(\log^2 n)$ 猜想） |
+| Ryan Williams（STOC 2025 / JACM 2026） | $\mathsf{DTIME}(t) \subseteq \mathsf{DSPACE}(\sqrt{t\log t})$ | 🟢 Best Paper / 期刊确认 | 隐式 `TreeEval` 压缩；推得 $\mathsf{DSPACE}(n) \not\subseteq \mathsf{DTIME}(n^{2-\varepsilon})$ |
+| $\mathsf{P}$ vs $\mathsf{PSPACE}$ | 是否 $\mathsf{P} \subsetneq \mathsf{PSPACE}$ | 🟡 严格开放 | 固定 $\alpha \in (0,1)$ 的 $t^\alpha$ 模拟仍不足以直接推出（见 Q6） |
+| $\mathsf{NL}$ vs $\mathsf{L}$ | 是否 $\mathsf{NL} = \mathsf{L}$ | 🟡 严格开放 | 确定性有向连通性仍未达 $O(\log n)$（注：随机化 $\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$ 为 🟣，见 M4） |
+
+---
+
+## 6. AI 时代映射与方法论边界
+
+:::ai-bridge Test-Time Compute、Activation Checkpointing 与平方根空间启示
 本节严格区分**已证明的数学定理**与**启发式类比 / 猜想**。
 
 **1. 增加思考 Token（Test-Time Compute）的数学原型**
@@ -600,13 +762,15 @@ $$
 - **严格定理（Baker–Gill–Solovay 1975）**：存在预言机（Oracle）$A$ 和 $B$，使得 $\mathsf{P}^A = \mathsf{NP}^A$ 而 $\mathsf{P}^B \neq \mathsf{NP}^B$。
 - **逻辑推论**：本章使用的“把机器当黑盒调用通用机模拟并翻转答案”的对角化技巧是**相对化（Relativizing）**的——把所有图灵机同时接上任意预言机 $O$，证明中的每一行依然成立（因此 $\mathsf{P}^O \subsetneq \mathsf{EXPTIME}^O$ 对所有 $O$ 都成立）。既然世界 $A$ 中 $\mathsf{P}^A = \mathsf{NP}^A$，那么任何仅靠纯黑盒对角化的证明都**逻辑上不可能**分离 $\mathsf{P}$ 与 $\mathsf{NP}$。
 
-**3. 工程直觉：Savitch 与“重算换显存”**
-- **启发式类比**：Savitch 定理放弃保存整棵搜索图，通过递归重算把空间压成 $O(s^2)$、代价是时间暴增到 $2^{O(s^2)}$；这与深度学习中的梯度检查点（Activation Checkpointing）共享同一个底层思想——**用额外计算时间换取存储空间**，只是在有向无环的计算图上检查点重算的开销仅为常数倍（甚至 $O(\sqrt{L})$ 空间配 $< 2\times$ 时间），远比一般图的 Savitch 定理温和。
+**3. 工程惊人对照：Williams 平方根空间模拟 vs Activation Checkpointing（梯度检查点）**
+- **惊人同构（空间从 $O(L)$ 压到 $O(\sqrt{L})$！）**：训练 $L$ 层深度网络时，标准反向传播要缓存全部 $L$ 层前向激活，显存为 $O(L)$。工程界最经典的 **Activation Checkpointing（梯度检查点，Chen et al. 2016）** 把 $L$ 层切成 $\sqrt{L}$ 段、每段 $\sqrt{L}$ 层：前向只保存 $\sqrt{L}$ 个段边界检查点，反向传播到某段时再从边界**重算**该段内部的 $\sqrt{L}$ 层激活。总显存恰好变成 $O(\sqrt{L}) + O(\sqrt{L}) = O(\sqrt{L})$——与 Ryan Williams 把 $t$ 步切成 $t/b$ 块、平衡 $b = \Theta(\sqrt{t \log t})$ 得到 $O(\sqrt{t \log t})$ 空间的“分块平衡”结构如出一辙！
+- **本质差异（切勿混淆时间代价！）**：Activation Checkpointing 面对的是**静态已知的顺序链/有向无环计算图**，无需猜测访问依赖也不必可逆恢复旧内存，因此额外时间开销仅仅多跑一遍前向（$< 2\times$ 时间）；而 Williams 面对的是**一般多带图灵机的动态随机访问依赖**，必须外层枚举磁头轨迹 $\tau$ 并套用催化递归树求值，模拟时间膨胀至 $2^{O(\sqrt{t \log t})}$——它是理论时空边界的伟大胜利，而非可替代梯度检查点的 GPU 算子。
+- **2026 年底的方法论启示**：许多人曾以为图灵机时空复杂性的基本定理早在 1975 年就已尘埃落定。然而从 Cook–Mertz（STOC 2024）到 Williams（STOC 2025 Best Paper / JACM 2026），五十年不动摇的核心定量壁垒竟然被一个优雅的新原语（催化计算）瞬间击穿！截至 2026 年底，这股突破浪潮正席卷细粒度算法、证明与电路复杂性（详见 M3 与 M8）——**经典地基远未僵化，新证明原语随时可能改写半个世纪的共识**。
 :::
 
 ---
 
-## 6. 实验验证：迷你对角化与 Savitch 栈深追踪
+## 7. 实验验证：迷你对角化与 Savitch 栈深追踪
 
 下面这段约 40 行的标准 Python 脚本直观演示了两个核心现象：（1）翻转矩阵主对角线如何构造出与每台枚举程序都不同的判定表；（2）在无捷径有向链图上，Savitch 递归算法如何把**最大调用栈深度**牢牢锁在 $\lceil \log n \rceil + 1$（即 $O(\log n)$），同时付出**总调用次数**准多项式爆炸的代价。
 
@@ -670,7 +834,7 @@ for n in (4, 8, 16):
 
 ---
 
-## 7. 分层练习
+## 8. 分层练习
 
 :::exercise Q1（基础：Chernoff 放大与 Chebyshev 对比）
 设随机算法 $\mathcal{A}$ 在任意输入 $x$ 上独立运行一次的出错概率至多为 $1/3$。现将 $\mathcal{A}(x)$ 独立重复运行 $k$ 次（$k$ 为奇数），取多数结果作为最终输出。
@@ -886,6 +1050,68 @@ $$
 主要有三层原因：
 1. **二次空间间隙**：Savitch 只给出 $\mathsf{NL} = \mathsf{NSPACE}(\log n) \subseteq \mathsf{SPACE}(\log^2 n)$。而由于 $f(n) = \log n = o(\log^2 n)$ 且 $\log^2 n$ 是空间可构造的（先用 $O(\log n)$ 空间数出输入长度并算出 $k = \lceil \log n \rceil$ 的二进制，再计算 $k^2$ 并在工作带上标出 $k^2$ 格），**空间层级定理**明确告诉我们 $\mathsf{L} = \mathsf{SPACE}(\log n) \subsetneq \mathsf{SPACE}(\log^2 n)$！目标容器严格大于 $\mathsf{L}$。
 2. **时间上界也远超 $\mathsf{L}$**：第 4.1 节证明了任何 $\mathsf{L}$ 机器至多运行 $2^{O(\log n)} = \operatorname{poly}(n)$ 步（即 $\mathsf{L} \subseteq \mathsf{P}$），而 Savitch 算法本身花费准多项式时间 $n^{O(\log n)}$，甚至连“模拟 $\mathsf{NL}$ 是否属于 $\mathsf{P}$”都无法靠它本身看出（事实上 $\mathsf{NL} \subseteq \mathsf{P}$ 要靠直接 BFS 遍历配置图才能证明，而 BFS 反而需要线性空间 $O(n)$）。
-3. **本质难点**：有向图可达性问题 `STCON` 是 $\mathsf{NL}$-完全的。把 Savitch 的平方空间开销压成线性空间（从而解决 $\mathsf{NL} \stackrel{?}{=} \mathsf{L}$）意味着必须用确定性 $O(\log n)$ 空间解决任意有向图的 $s$-$t$ 连通性——这至今仍是复杂性理论中著名的未解难题（作为对比，**无向图**可达性 `USTCON` 已由 Omer Reingold 于 2005 年利用扩展图技术成功证明属于 $\mathsf{L}$）。
+3. **本质难点**：有向图可达性问题 `STCON` 是 $\mathsf{NL}$-完全的。把 Savitch 的平方空间开销压成线性空间（从而解决 $\mathsf{NL} \stackrel{?}{=} \mathsf{L}$）意味着必须用确定性 $O(\log n)$ 空间解决任意有向图的 $s$-$t$ 连通性——这截至 2026 年 12 月仍是复杂性理论中严格开放的未解难题（🟡；作为对比，**无向图**可达性 `USTCON` 已由 Omer Reingold 于 2005 年利用扩展图技术成功证明属于 $\mathsf{L}$ 🟢，而随机化对数空间 $\mathsf{L} = \mathsf{RL} = \mathsf{BPL}$ 的 2026 前沿进展 🟣 见 M4 与 M8）。
+:::
+:::
+
+:::exercise Q6（核心推导：广义时间-空间模拟 $\mathsf{DTIME}(t) \subseteq \mathsf{DSPACE}(t^\alpha)$ 的下界极限与 $\mathsf{P}$ vs $\mathsf{PSPACE}$ 门槛）
+假设未来某项突破进一步改进了 Ryan Williams（STOC 2025 / JACM 2026）的平方根空间模拟定理，证明存在常数 $\alpha \in (0, 1)$，使得对一切时间可构造函数 $t(n) \ge n$ 都有
+$$
+\mathsf{DTIME}\bigl(t(n)\bigr) \subseteq \mathsf{DSPACE}\bigl(t(n)^\alpha\bigr).
+$$
+
+1. 模仿第 5.3 节推论的证明，严格推导它能给出线性空间 $\mathsf{DSPACE}(n)$ 对确定性时间的什么下界（证明：对任意 $\varepsilon > 0$，$\mathsf{DSPACE}(n) \not\subseteq \mathsf{DTIME}(n^{1/\alpha - \varepsilon})$，并推广到任意多项式空间 $\mathsf{DSPACE}(n^k)$，$k \ge 1$）。特别核对 $\alpha = 1/2$ 时恰退化为 Williams 的 $n^{2-\varepsilon}$ 下界。
+2. 辨析一个极关键的量词问题：如果这一模拟仅对某个**固定常数** $\alpha \in (0, 1)$ 成立（哪怕 $\alpha$ 小到 $10^{-100}$），单靠这一步**为什么仍不足以直接推出 $\mathsf{P} \neq \mathsf{PSPACE}$**？请构造一个在形式上与该模拟假设及层级定理均不矛盾的“假想等式” $\mathsf{DTIME}(t) = \mathsf{DSPACE}(t^\alpha)$ 进行检验！
+3. 反过来，若将假设量词强化为**对所有常数 $\alpha \in (0, 1)$ 同时成立**（即 $\forall \alpha \in (0,1),\ \mathsf{DTIME}(t) \subseteq \mathsf{DSPACE}(O_\alpha(t^\alpha))$，例如模拟空间达到亚多项式 $t^{o(1)}$ 或 $\operatorname{polylog}(t)$），请用 4 行严格证明此时**立刻**能推出 $\mathsf{DSPACE}(n) \not\subseteq \mathsf{P}$，从而证明 $\mathsf{P} \subsetneq \mathsf{PSPACE}$！（并简述：即便如此，它仍推不出什么？）
+
+:::hint 提示
+第 1 问选取有理数 $\varepsilon' \in (0, \min(\varepsilon, 1/\alpha - 1))$ 确保 $t(n) = \lceil n^{1/\alpha - \varepsilon'} \rceil \ge n$ 时间可构造，再算出 $t(n)^\alpha = O(n^{1 - \alpha \varepsilon'}) = o(n)$。第 2 问检验假想世界 $\mathsf{DTIME}(t) = \mathsf{DSPACE}(t^\alpha)$ 中 $\bigcup_{c \ge 1} \mathsf{DTIME}(n^c)$ 是否等于 $\bigcup_{d \ge 1} \mathsf{DSPACE}(n^d)$。第 3 问对**任意** $L \in \mathsf{P}$（故 $L \in \mathsf{DTIME}(n^c)$），专门选取依赖于 $c$ 的 $\alpha := \frac{1}{2c}$！
+:::
+
+:::solution 完整解答
+**（1）线性空间与多项式空间的确定性时间下界。**
+先证一般情形 $\mathsf{DSPACE}(n^k) \not\subseteq \mathsf{DTIME}(n^{k/\alpha - \varepsilon})$（对任意整数 $k \ge 1$ 与任意实数 $\varepsilon > 0$；取 $k = 1$ 即为线性空间情形）。
+
+因为 $0 < \alpha < 1$，有 $1/\alpha > 1$，故 $k/\alpha - k > 0$。假设反例 $\mathsf{DSPACE}(n^k) \subseteq \mathsf{DTIME}(n^{k/\alpha - \varepsilon})$。挑选有理数 $\varepsilon' \in \bigl(0, \min(\varepsilon, k/\alpha - k)\bigr)$，令 $t(n) := \lceil n^{k/\alpha - \varepsilon'} \rceil$。显然 $k/\alpha - \varepsilon' > k \ge 1$ 为有理数，故 $t(n)$ 是时间可构造函数、满足 $t(n) \ge n^k \ge n$，且 $n^{k/\alpha - \varepsilon} \le t(n)$。
+
+套用模拟假设 $\mathsf{DTIME}(t) \subseteq \mathsf{DSPACE}(t^\alpha)$：
+$$
+\mathsf{DSPACE}(n^k) \subseteq \mathsf{DTIME}\bigl(t(n)\bigr) \subseteq \mathsf{DSPACE}\bigl(t(n)^\alpha\bigr).
+$$
+对 $n \ge 1$，有 $t(n) \le 2 n^{k/\alpha - \varepsilon'}$，故
+$$
+t(n)^\alpha \le 2^\alpha \cdot n^{\alpha(k/\alpha - \varepsilon')} = 2^\alpha \cdot n^{k - \alpha \varepsilon'}.
+$$
+吸收常数 $2^\alpha$ 后得 $\mathsf{DSPACE}(n^k) \subseteq \mathsf{DSPACE}(n^{k - \alpha \varepsilon'})$。然而因 $\alpha > 0$ 且 $\varepsilon' > 0$，我们有 $\alpha \varepsilon' > 0$，从而
+$$
+\frac{n^{k - \alpha \varepsilon'}}{n^k} = n^{-\alpha \varepsilon'} \xrightarrow{n \to \infty} 0,
+$$
+即 $n^{k - \alpha \varepsilon'} = o(n^k)$。又 $s(n) = n^k$ 空间可构造且满足 $n^k \ge \log n$，由确定性空间层级定理得 $\mathsf{DSPACE}(n^{k - \alpha \varepsilon'}) \subsetneq \mathsf{DSPACE}(n^k)$，直接矛盾！
+
+因此对所有 $k \ge 1$ 与 $\varepsilon > 0$，都有 $\mathsf{DSPACE}(n^k) \not\subseteq \mathsf{DTIME}(n^{k/\alpha - \varepsilon})$。特别地，取 $k = 1$ 得 $\mathsf{DSPACE}(n) \not\subseteq \mathsf{DTIME}(n^{1/\alpha - \varepsilon})$（类似第 5.3 节取 $L^* \in \mathsf{DSPACE}(n) \setminus \mathsf{DSPACE}(n/\log n)$，还可得到打败所有 $\varepsilon > 0$ 的**单一**显式语言 $L^*$）。当 $\alpha = 1/2$ 时，$1/\alpha - \varepsilon = 2 - \varepsilon$，恰与 Williams 定理推论严丝合缝！
+
+**（2）为何任意固定 $\alpha \in (0, 1)$ 仍不足以直接推出 $\mathsf{P} \neq \mathsf{PSPACE}$？**
+核心原因是：**固定 $\alpha$ 只给出固定次多项式下界，而 $\mathsf{P} = \bigcup_{c \ge 1} \mathsf{DTIME}(n^c)$ 允许指数 $c$ 任意大！** 哪怕 $\alpha = 10^{-100}$，我们只证出了 $\mathsf{DSPACE}(n) \not\subseteq \mathsf{DTIME}(n^{10^{100} - \varepsilon})$，完全无法排除 $\mathsf{DSPACE}(n) \subseteq \mathsf{DTIME}(n^{10^{100}}) \subseteq \mathsf{P}$。
+
+直接检验假想关系 **$\mathsf{DTIME}(t) = \mathsf{DSPACE}(t^\alpha)$**（固定 $\alpha \in (0, 1)$，对一切合理时间界 $t \ge n$）：
+- **它使模拟假设与第 (1) 问下界同时成立**：$\mathsf{DSPACE}(n^k) = \mathsf{DTIME}(n^{k/\alpha})$ 确实不被包含在 $\mathsf{DTIME}(n^{k/\alpha - \varepsilon})$ 中；
+- **它与经典层级定理和 $\mathsf{DSPACE}(s) \subseteq \mathsf{DTIME}(2^{O(s)})$ 均不矛盾**：$s^{1/\alpha} = \operatorname{poly}(s) \le 2^{O(s)}$，且当 $t_1 \log t_1 = o(t_2)$ 时 $t_1^\alpha = o(t_2^\alpha)$，两边层级同时严格分离；
+- **然而在此假想关系下 $\mathsf{P} = \mathsf{PSPACE}$**：
+$$
+\mathsf{P} = \bigcup_{c \ge 1} \mathsf{DTIME}(n^c) = \bigcup_{c \ge 1} \mathsf{DSPACE}(n^{\alpha c}) = \bigcup_{d \ge 1} \mathsf{DSPACE}(n^d) = \mathsf{PSPACE}
+$$
+  （校验双向：对任意 $c \ge 1$ 取 $d = \max(1, \lceil \alpha c \rceil)$ 得 $n^{\alpha c} \le n^d$；对任意 $d \ge 1$ 取 $c = d/\alpha \ge 1$ 得 $n^d = n^{\alpha c}$）。可见，只要 $\alpha$ 是**固定**常数，哪怕它再小，单靠这一步都无法击穿 $\mathsf{P}$ vs $\mathsf{PSPACE}$。
+
+**（3）当量词强化为 $\forall \alpha \in (0, 1)$ 时，立即推出 $\mathsf{P} \subsetneq \mathsf{PSPACE}$！**
+1. 由确定性空间层级定理，取单一显式语言 $L^* \in \mathsf{DSPACE}(n) \setminus \mathsf{DSPACE}(\sqrt{n} \cdot \log n)$（因为 $\sqrt{n}\log n = o(n)$）。
+2. 任取**任意**语言 $L \in \mathsf{P}$，则存在常数 $c \ge 1$ 使 $L \in \mathsf{DTIME}(n^c)$。
+3. **关键量词翻转**：现在 $\alpha$ 可以依赖于 $c$！令 $\alpha := \frac{1}{2c} \in (0, 1)$，套用强化假设得
+$$
+L \in \mathsf{DTIME}(n^c) \subseteq \mathsf{DSPACE}\bigl(O_\alpha((n^c)^{1/(2c)})\bigr) = \mathsf{DSPACE}\bigl(O_\alpha(\sqrt{n})\bigr) \subseteq \mathsf{DSPACE}(\sqrt{n}\log n).
+$$
+   （注意：无论隐藏常数 $C_\alpha$ 有多大，因 $c$ 与 $\alpha$ 固定，总有 $C_\alpha \sqrt{n} = o(\sqrt{n}\log n)$！）
+4. 故 $L \neq L^*$。因 $L \in \mathsf{P}$ 任意，得 $L^* \in \mathsf{DSPACE}(n) \setminus \mathsf{P}$，从而 $\mathsf{P} \subseteq \mathsf{DSPACE}(\sqrt{n}\log n) \subsetneq \mathsf{DSPACE}(n) \subseteq \mathsf{PSPACE}$，即 **$\mathsf{P} \subsetneq \mathsf{PSPACE}$**！（当然，更弱的条件 $\mathsf{P} \subseteq \mathsf{DSPACE}(n)$ 本身就足以通过 $\mathsf{DSPACE}(n) \subsetneq \mathsf{DSPACE}(n^2) \subseteq \mathsf{PSPACE}$ 推出 $\mathsf{P} \subsetneq \mathsf{PSPACE}$。）
+
+**仍推不出什么？** 即便由此证出 $\mathsf{P} \subsetneq \mathsf{PSPACE}$，它依然**推不出 $\mathsf{P} \neq \mathsf{NP}$**（逻辑上仍可能 $\mathsf{P} = \mathsf{NP} \subsetneq \mathsf{PSPACE}$），也**推不出 $\mathsf{NL} = \mathsf{L}$** 或 $\mathsf{P} = \mathsf{L}$。这清楚标明了“不断压低固定根号 $\alpha$”与“跨入亚多项式 $t^{o(1)}$ / 对数空间 $\operatorname{polylog}(t)$ 模拟”之间的真正分水岭！
 :::
 :::

@@ -952,6 +952,52 @@ const BARRIER_ROWS: BarrierRow[] = [
     },
     takeaway: '三大障碍不是宣判死刑，而是精准的导航仪：任何能成功分离 P 与 NP 的未来证明，必须同时是非黑盒（绕开 BGS）、非大规模/非可构造（绕开 RR）且超越单纯多项式扩张（绕开 AW）的新大陆！',
   },
+  {
+    id: 'algebraic-tensor-2026',
+    theorem: '代数张量几何（VP ≠ VNP, 2026.11 🟣）',
+    module: 'M4',
+    year: '2026.11',
+    kind: '张量几何 / 平坦-收缩不变量（Lean 4 审校中）',
+    relativization: {
+      status: 'na',
+      shortNote: '不适用（代数模型）',
+      mechanism: 'BGS (1975) 相对化障碍针对把布尔图灵机当黑盒并附加预言机的分离证明；而 Valiant 层级（VP vs VNP）刻画特定域上算术电路/多项式的代数计算复杂度，不处于同一布尔预言机框架。',
+    },
+    natural: {
+      status: 'bypassed',
+      shortNote: '绕过（缺乏低次强 PRF 自锁）',
+      mechanism: '布尔电路中强 PRF 会触发 Razborov-Rudich 自锁；算术电路则缺乏同等低次强 PRF 自锁机制。2026.11 路线借助欧氏张量几何与平坦-收缩不变量构造显式代数障碍，而非对一般布尔真值表做大规模可构造检验（注：预印本细节仍在 Lean 4 人工审校中 🟣）。',
+    },
+    algebrization: {
+      status: 'na',
+      shortNote: '不适用（纯代数分离）',
+      mechanism: 'Aaronson-Wigderson (2009) 的低次扩张预言机 Ã 刻画均匀布尔复杂性类（P, NP, BQP, PP 等），不能直接套用到非均匀纯代数类 VP 与 VNP 的多项式电路分离上。',
+    },
+    takeaway: '为何代数世界能先破壁，却不能自动推出布尔 P ≠ NP？算术电路严格局限于域上的加法与乘法，禁止位运算、分支查表与布尔压缩；即便全特征域 VP ≠ VNP（🟣 审校中）最终确认，布尔电路仍可能绕开多项式次数与张量秩下界，因此 P ≠ NP 依旧严格开放（🟡）！',
+  },
+  {
+    id: 'williams-eth-2026',
+    theorem: '时空与细粒度算法突破（Williams √(t log t) 🟢 / ETH 证伪 🔵）',
+    module: 'M0/M3',
+    year: '2025–26',
+    kind: '催化树求值时空分离 & 2^{o(n)} 上界算法',
+    relativization: {
+      status: 'bypassed',
+      shortNote: '绕过/非相对化',
+      mechanism: 'Williams (STOC 2025 / JACM 2026, 🟢) 拆解多带时间块依赖图并结合 Cook–Mertz (2024) 催化树求值，将 DTIME(t) 压入 DSPACE(√(t log t))，属于典型打开计算内部结构的非相对化证明；而 ETH/SETH 证伪（2026.10–11, 🔵）是构造性的 2^{o(n)} #3-SAT 算法上界（稀疏化 + 张量收缩 / Mazor–Pass TR26-347 GIR），根本不受下界障碍拦截！',
+    },
+    natural: {
+      status: 'bypassed',
+      shortNote: '绕过/不适用',
+      mechanism: 'Williams 时空模拟通过显式确定性转换实现，完全不使用真值表的 Largeness/Constructivity 筛选；ETH 证伪、3SUM (O(n^{1.9992})) 与 APSP (O(n^{2.9995})) 则均为算法上界构造，不触碰 RR 自然证明障碍。',
+    },
+    algebrization: {
+      status: 'bypassed',
+      shortNote: '绕过/不适用',
+      mechanism: '多带计算块模拟与催化空间重用不被 AW (2009) 低次多项式扩张预言机模型捕获；另一方面，细粒度算法上界本身只需给出正确且更快的算法，无需克服任何下界分离障碍。',
+    },
+    takeaway: '两条突破凸显 2026.12 标尺的清晰分层：Williams √(t log t) 已获顶会/期刊评议确认（🟢）；ETH/SETH 证伪则有多方独立与初等证明（🔵，但常数属银河系量级 n > 10¹⁰⁸）。绕开障碍最干脆的方式之一，就是直接造出更快的上界算法！',
+  },
 ];
 
 const BARRIER_META: Record<
@@ -1012,17 +1058,17 @@ const BarriersMatrixViz: React.FC<{ caption?: string }> = ({ caption }) => {
     <VizCard
       eyebrow="Module 7 · 证明障碍诊断"
       title="三大证明障碍诊断矩阵：Relativization / Natural Proofs / Algebrization"
-      description="对比 6 个里程碑定理与终极目标面对 BGS (1975)、RR (1997) 与 AW (2009) 三堵高墙的诊断结果。点击任意行展开详细的绕过或受阻数学机制。"
+      description="对比 8 个里程碑定理、2026 新突破与终极目标面对 BGS (1975)、RR (1997) 与 AW (2009) 三堵高墙的诊断结果。点击任意行展开详细的绕过或受阻数学机制。"
       footer={
         caption ||
-        '试试看：依次点击 Shamir (IP=PSPACE)、Razborov-Smolensky 与 Williams (NEXP⊈ACC⁰)，观察历史上每一次突破如何踩到下一堵新墙、又如何开辟新路径。'
+        '试试看：点击新增的第 7 行（VP ≠ VNP, 2026.11 🟣）与第 8 行（Williams √(t log t) 🟢 / ETH 证伪 🔵），理解“代数破壁 ≠ 布尔破壁”以及“上界算法不受下界障碍拦截”。'
       }
     >
       {/* Filter bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <VizButton active={filter === 'all'} onClick={() => setFilter('all')}>
-            全部 6 项
+            全部 8 项
           </VizButton>
           <VizButton active={filter === 'blocked'} onClick={() => setFilter('blocked')}>
             至少受阻一项

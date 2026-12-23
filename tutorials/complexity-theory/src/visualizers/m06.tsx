@@ -82,6 +82,8 @@ interface WorldSpec {
   axiom: string;
   triggerFromPrev: string;
   aiSummary: string;
+  badge2026?: string;
+  note2026?: string;
   accent: string;
   accentSoft: string;
   properties: WorldProperty[];
@@ -236,6 +238,9 @@ const WORLDS: WorldSpec[] = [
     triggerFromPrev: '出现平均难 NP',
     aiSummary:
       '最糟糕的宇宙：自然界遍地是人类与 AI 都解不出的平均难例，却无法把这些硬度提炼成生成“难题+标准答案”的单向函数与安全工具。',
+    badge2026: '2026.08 Quantum Pessiland',
+    note2026:
+      '2026.08 Quantum Pessiland（Chen et al.）：在相对量子神谕下，构造出 UP ∩ coUP 平均难而不存在量子密码 EFI 对的宇宙，表明“平均量子难解性”同样未必能自动催生量子密码原语（经典 Pessiland 仍属 🟡 严格开放）。',
     accent: 'var(--accent-amber)',
     accentSoft: 'var(--accent-amber-soft)',
     properties: [
@@ -249,13 +254,13 @@ const WORLDS: WorldSpec[] = [
         name: '平均难 NP',
         symbol: 'DistNP ⊈ AvgP',
         status: 'exists',
-        note: '存在高效可采样的 (x, w) 分布使求解 NP 证人在平均意义上困难（如怀疑的随机 k-SAT 深处）。',
+        note: '存在高效可采样的 (x, w) 分布使求解 NP 证人在平均意义上困难（如怀疑的随机 k-SAT 深处）。2026.08 Chen et al. 进一步在相对量子神谕下给出 UP ∩ coUP 平均难却无量子密码 EFI 对的 Quantum Pessiland 分离！',
       },
       {
         name: '单向函数 OWF',
         symbol: 'f 易算难逆',
         status: 'absent',
-        note: '核心特征：无法高效采样“带已知解的难例”（即解难、出题也难），不存在任何单向函数。',
+        note: '核心特征：无法高效采样“带已知解的难例”（即解难、出题也难），不存在任何单向函数；对应量子版本中，相对量子神谕下亦可出现无量子密码 EFI 对的荒原。',
       },
       {
         name: 'PRG / PRF',
@@ -374,6 +379,9 @@ const WORLDS: WorldSpec[] = [
     triggerFromPrev: '出现公钥陷门 / LWE',
     aiSummary:
       '现代互联网与我们最可能身处的宇宙：不仅拥有完整隐私计算与抗量子格密码，也允许公开可验证水印与更隐蔽的白盒后门构造。',
+    badge2026: '2026.11 LWE 边界更新',
+    note2026:
+      '2026.11 精准边界：一般无结构 LWE（🟡 未受影响）仍是抗量子基石；结构化格（Ideal/Module-LWE）出现银河系准多项式量子算法预印本（🟣 Lean 4 审校中），热力学与 CIRG 界证实需维数 > 2¹⁰⁴⁰⁰，不威胁现实部署的 ML-KEM / ML-DSA！',
     accent: 'var(--accent-plum)',
     accentSoft: 'var(--accent-plum-soft)',
     properties: [
@@ -405,7 +413,7 @@ const WORLDS: WorldSpec[] = [
         name: '公钥密码 PKE / LWE',
         symbol: '非对称加密',
         status: 'exists',
-        note: '支持无事前共享密钥的加密通信、全同态加密（FHE）及抗量子格密码（LWE）。',
+        note: '支持无事前共享密钥的加密通信、全同态加密（FHE）与抗量子格密码。2026.11 边界更新：一般无结构 LWE（🟡 未受影响）；而结构化格（Ideal/Module-LWE）的银河系准多项式量子算法（🟣 Anthropic Claude 预印本审校中）需维数 > 2¹⁰⁴⁰⁰，不威胁现实 ML-KEM / ML-DSA。',
       },
       {
         name: '不可学习概念类',
@@ -658,6 +666,18 @@ const ImpagliazzoWorldsViz: React.FC<{ caption?: string }> = ({ caption }) => {
               <div className="text-[0.71rem] leading-snug mt-0.5" style={{ color: 'var(--text-tertiary)' }}>
                 {w.tagline}
               </div>
+              {w.badge2026 && (
+                <div
+                  className="mt-1.5 inline-flex items-center text-[10px] font-mono-code font-semibold px-1.5 py-0.5 rounded border leading-tight self-start"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: w.accent,
+                    borderColor: `color-mix(in srgb, ${w.accent} 38%, transparent)`,
+                  }}
+                >
+                  {w.badge2026}
+                </div>
+              )}
             </button>
           );
         })}
@@ -699,6 +719,19 @@ const ImpagliazzoWorldsViz: React.FC<{ caption?: string }> = ({ caption }) => {
         <p className="text-[0.84rem] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
           {active.aiSummary}
         </p>
+        {active.note2026 && (
+          <div
+            className="rounded-lg border px-3 py-2 text-[0.78rem] leading-relaxed"
+            style={{
+              backgroundColor: active.accentSoft,
+              borderColor: `color-mix(in srgb, ${active.accent} 34%, transparent)`,
+              color: 'var(--text-ink)',
+            }}
+          >
+            <strong style={{ color: active.accent }}>★ {active.badge2026}：</strong>
+            {active.note2026}
+          </div>
+        )}
       </div>
 
       {/* 9-property survival / extinction matrix */}

@@ -1725,6 +1725,183 @@ const PermanentVsDet: React.FC<{ caption?: string }> = ({ caption }) => {
             <div className="h-2 sm:h-4" />
           </div>
         </div>
+
+        {/* Dual-track card: Boolean Counting (#P) vs Algebraic Complexity (Valiant Hierarchy · 2026.11) */}
+        <div
+          className="rounded-xl border p-3.5 space-y-3"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--bg-muted) 42%, var(--bg-surface))',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[0.83rem] font-bold" style={{ color: 'var(--text-ink)' }}>
+                布尔计数（#P）vs 代数复杂性（Valiant 层级 · 2026.11）
+              </span>
+              <span
+                className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full border"
+                style={{
+                  backgroundColor: 'var(--accent-plum-soft)',
+                  color: 'var(--accent-plum)',
+                  borderColor: 'color-mix(in srgb, var(--accent-plum) 35%, transparent)',
+                }}
+              >
+                🟣 Lean 4 审校中
+              </span>
+            </div>
+            <span className="text-[0.71rem] font-mono-code" style={{ color: 'var(--text-tertiary)' }}>
+              2026.12 确定性标尺
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Left Track: Boolean #P */}
+            <div
+              className="rounded-xl border p-3 space-y-2"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[0.79rem] font-bold" style={{ color: 'var(--accent-teal)' }}>
+                  左轨：布尔计数世界（#P / 决策计数）
+                </span>
+                <span
+                  className="text-[10px] font-mono-code font-semibold px-1.5 py-0.5 rounded"
+                  style={{ backgroundColor: 'var(--accent-teal-soft)', color: 'var(--accent-teal)' }}
+                >
+                  🟢 经典定论
+                </span>
+              </div>
+              <div className="space-y-1.5 text-[0.76rem] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                <div className="flex items-start gap-2">
+                  <span className="font-mono-code font-bold shrink-0" style={{ color: 'var(--accent-indigo)' }}>
+                    det(A) ∈ FP
+                  </span>
+                  <span>高斯消元仅 O(n³)，正负号可互相抵消。</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="font-mono-code font-bold shrink-0" style={{ color: 'var(--accent-plum)' }}>
+                    perm(A) ∈ #P-C
+                  </span>
+                  <span>Valiant (1979) 🟢：0/1 矩阵精确计数二分图完美匹配为 #P-完全。</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="font-mono-code font-bold shrink-0" style={{ color: 'var(--accent-amber)' }}>
+                    P vs NP / #P
+                  </span>
+                  <span>🟡 仍严格开放，受三大障碍（BGS / RR / AW）严密封锁。</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Track: Algebraic Valiant Hierarchy */}
+            <div
+              className="rounded-xl border p-3 space-y-2"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[0.79rem] font-bold" style={{ color: 'var(--accent-plum)' }}>
+                  右轨：代数复杂性 · Valiant 层级
+                </span>
+                <span
+                  className="text-[10px] font-mono-code font-semibold px-1.5 py-0.5 rounded"
+                  style={{ backgroundColor: 'var(--accent-plum-soft)', color: 'var(--accent-plum)' }}
+                >
+                  🟣 2026.11 预印本
+                </span>
+              </div>
+
+              {/* VF ⊆ VBP ⊆ VP ⊆ VNP chain */}
+              <div className="flex flex-wrap items-center gap-1 text-[0.71rem] font-mono-code py-1">
+                <span
+                  className="px-1.5 py-0.5 rounded border"
+                  style={{ backgroundColor: 'var(--bg-muted)', borderColor: 'var(--border-hairline)', color: 'var(--text-secondary)' }}
+                >
+                  VF
+                </span>
+                <span style={{ color: 'var(--text-tertiary)' }}>⊆</span>
+                <span
+                  className="px-1.5 py-0.5 rounded border font-bold"
+                  style={{
+                    backgroundColor: 'var(--accent-indigo-soft)',
+                    borderColor: 'color-mix(in srgb, var(--accent-indigo) 38%, transparent)',
+                    color: 'var(--accent-indigo)',
+                  }}
+                >
+                  VBP (∋ det)
+                </span>
+                <span style={{ color: 'var(--text-tertiary)' }}>⊆</span>
+                <span
+                  className="px-1.5 py-0.5 rounded border"
+                  style={{
+                    backgroundColor: 'var(--accent-teal-soft)',
+                    borderColor: 'color-mix(in srgb, var(--accent-teal) 35%, transparent)',
+                    color: 'var(--accent-teal)',
+                  }}
+                >
+                  VP
+                </span>
+                <span style={{ color: 'var(--text-tertiary)' }}>⊆</span>
+                <span
+                  className="px-1.5 py-0.5 rounded border font-bold"
+                  style={{
+                    backgroundColor: 'var(--accent-plum-soft)',
+                    borderColor: 'color-mix(in srgb, var(--accent-plum) 40%, transparent)',
+                    color: 'var(--accent-plum)',
+                  }}
+                >
+                  VNP (∋ perm / HCₙ)
+                </span>
+              </div>
+
+              <div className="space-y-1 text-[0.74rem] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                <div>
+                  <strong style={{ color: 'var(--accent-plum)' }}>Anthropic (2026.11 🟣)：</strong>
+                  <span className="font-mono-code">anthropics/formal-math</span> 给出全特征域{' '}
+                  <span className="font-mono-code">VP ≠ VNP</span>，下界{' '}
+                  <span className="font-mono-code">m^Ω((log m)^⅓)</span>（人工审校中）。
+                </div>
+                <div>
+                  <strong style={{ color: 'var(--accent-plum)' }}>OpenAI (2026.11 🟣)：</strong>
+                  <span className="font-mono-code">openai/math</span> 宣称下界{' '}
+                  <span className="font-mono-code">exp(Ω((log n)^(5/4)))</span> 与{' '}
+                  <span className="font-mono-code">ω = 9/4</span>、层级分离（审校中）。
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Characteristic 2 reminder + live parity check */}
+          {(() => {
+            const permMod2 = ((analysis.perm % 2n) + 2n) % 2n;
+            const detMod2 = ((analysis.det % 2n) + 2n) % 2n;
+            return (
+              <div
+                className="rounded-lg border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[0.74rem] leading-relaxed"
+                style={{
+                  backgroundColor: 'var(--accent-amber-soft)',
+                  borderColor: 'color-mix(in srgb, var(--accent-amber) 35%, transparent)',
+                  color: 'var(--text-ink)',
+                }}
+              >
+                <span>
+                  <strong style={{ color: 'var(--accent-amber)' }}>特征 2 域警示：</strong>
+                  在 <span className="font-mono-code">char(𝔽) = 2</span> 上因{' '}
+                  <span className="font-mono-code">−1 ≡ +1 (mod 2)</span>，恒有{' '}
+                  <strong className="font-mono-code">perm(A) ≡ det(A) (mod 2)</strong>（故{' '}
+                  <span className="font-mono-code">perm</span> 退化至 <span className="font-mono-code">VBP</span>，全特征域分离需借助{' '}
+                  <span className="font-mono-code">HCₙ</span> 等 <span className="font-mono-code">VNP</span>-完全族！）。
+                </span>
+                <span
+                  className="font-mono-code text-[0.71rem] font-semibold px-2 py-0.5 rounded shrink-0"
+                  style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--accent-amber)' }}
+                >
+                  当前矩阵：perm mod 2 = {permMod2.toString()} = det mod 2 = {detMod2.toString()} ✓
+                </span>
+              </div>
+            );
+          })()}
+        </div>
       </div>
     </VizCard>
   );

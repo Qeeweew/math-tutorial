@@ -1482,46 +1482,102 @@ const DebateGameTree: React.FC<{ caption?: string }> = ({ caption }) => {
           </svg>
         </div>
 
-        {/* Comparison Panel: Original Debate vs Doubly-Efficient Debate */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Comparison Panel: Original Debate vs Doubly-Efficient Debate vs Lean 4 */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div
-            className="rounded-xl border p-3.5 space-y-1.5"
+            className="rounded-xl border p-3.5 space-y-2"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span
                 className="text-[10.5px] font-bold px-2 py-0.5 rounded"
                 style={{ backgroundColor: 'var(--accent-amber-soft)', color: 'var(--accent-amber)' }}
               >
                 原始 Debate
               </span>
-              <span className="text-[0.82rem] font-semibold" style={{ color: 'var(--text-ink)' }}>
-                Irving et al. (2018)
+              <span className="text-[0.74rem] font-medium" style={{ color: 'var(--text-tertiary)' }}>
+                Irving et al. (2018) 🟢
               </span>
             </div>
-            <p className="text-[0.78rem] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-              虽然弱人类裁判的验算代价降到 <strong>O(1) 步</strong>（外加 <strong>log₂T</strong> 轮提问），但在任意{' '}
-              <span className="font-mono-code">PSPACE</span> 辩论博弈中，诚实 AI 往往仍需模拟整条路径甚至求解指数博弈树，缺乏“高效证明者”保证。
-            </p>
+            <div className="space-y-1 text-[0.76rem] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <div>
+                <strong style={{ color: 'var(--text-ink)' }}>证明者算力：</strong>
+                诚实者常需<strong>指数算力</strong>（遍历 <span className="font-mono-code">PSPACE</span> 博弈树）。
+              </div>
+              <div>
+                <strong style={{ color: 'var(--text-ink)' }}>验证者开销：</strong>
+                <strong>O(1) 步</strong> + <strong className="font-mono-code">log₂T</strong> 轮提问。
+              </div>
+              <div>
+                <strong style={{ color: 'var(--accent-amber)' }}>核心瓶颈：</strong>
+                缺乏高效诚实证明者保证，裁判易受修辞混淆误导。
+              </div>
+            </div>
           </div>
+
           <div
-            className="rounded-xl border p-3.5 space-y-1.5"
+            className="rounded-xl border p-3.5 space-y-2"
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span
                 className="text-[10.5px] font-bold px-2 py-0.5 rounded"
                 style={{ backgroundColor: 'var(--accent-teal-soft)', color: 'var(--accent-teal)' }}
               >
                 双高效辩论
               </span>
-              <span className="text-[0.82rem] font-semibold" style={{ color: 'var(--text-ink)' }}>
-                Brown-Cohen et al. (2023)
+              <span className="text-[0.74rem] font-medium" style={{ color: 'var(--text-tertiary)' }}>
+                Brown-Cohen et al. (2023) 🟢
               </span>
             </div>
-            <p className="text-[0.78rem] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
-              将轨迹验证算术化（结合 <strong>Sum-Check / 多项式检查</strong>），做到<strong>双向高效</strong>：弱裁判仅需多对数级算力，<strong>诚实 AI 也只需多项式时间</strong>，即可在高概率下击溃任何拥有超强算力的撒谎 AI！
-            </p>
+            <div className="space-y-1 text-[0.76rem] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <div>
+                <strong style={{ color: 'var(--text-ink)' }}>证明者算力：</strong>
+                <strong>多项式诚实者</strong>即可高概率击溃指数级作弊者。
+              </div>
+              <div>
+                <strong style={{ color: 'var(--text-ink)' }}>验证者开销：</strong>
+                多对数级算力（结合 <strong>Sum-Check</strong> 算术化检查）。
+              </div>
+              <div>
+                <strong style={{ color: 'var(--accent-teal)' }}>核心瓶颈：</strong>
+                开放自然语言推演向严格有限域算术化的忠实编译缝隙。
+              </div>
+            </div>
+          </div>
+
+          <div
+            className="rounded-xl border p-3.5 space-y-2"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--accent-plum-soft) 45%, var(--bg-surface))',
+              borderColor: 'color-mix(in srgb, var(--accent-plum) 35%, var(--border-hairline))',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span
+                className="text-[10.5px] font-bold px-2 py-0.5 rounded"
+                style={{ backgroundColor: 'var(--accent-plum-soft)', color: 'var(--accent-plum)' }}
+              >
+                2026 范式：Lean 4
+              </span>
+              <span className="text-[0.74rem] font-medium" style={{ color: 'var(--text-tertiary)' }}>
+                P 时间绝对验证器 🟣
+              </span>
+            </div>
+            <div className="space-y-1 text-[0.76rem] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <div>
+                <strong style={{ color: 'var(--text-ink)' }}>证明者算力：</strong>
+                AI 可无限试错搜索（非信任基，仅提交形式证明项）。
+              </div>
+              <div>
+                <strong style={{ color: 'var(--text-ink)' }}>验证者开销：</strong>
+                极小可信内核 <strong className="font-mono-code">P</strong> 时间<strong>零幻觉</strong>类型校验。
+              </div>
+              <div>
+                <strong style={{ color: 'var(--accent-plum)' }}>新瓶颈：</strong>
+                <strong>规范语义对齐</strong>——证明绝对匹配陈述，却未必忠实于人类数学原意！
+              </div>
+            </div>
           </div>
         </div>
 

@@ -614,8 +614,71 @@ const DiagonalizationMatrix: React.FC<{ caption?: string }> = ({ caption }) => {
 };
 
 // ============================================================================
-// Visualization 2: hierarchy-growth (Time Hierarchy + Savitch REACH Trace)
+// Visualization 2: hierarchy-growth (Time Hierarchy + Savitch + Williams 2025)
 // ============================================================================
+
+const LOG2_OF_10 = Math.LOG2E * Math.LN10; // ≈ 3.321928094887362
+
+function formatSciFromLog10(log10Val: number): string {
+  if (!Number.isFinite(log10Val)) return '—';
+  if (log10Val >= -1 && log10Val < 3) {
+    const v = Math.pow(10, log10Val);
+    if (v >= 100) return Math.round(v).toLocaleString('en-US');
+    if (v >= 10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+  const exp = Math.floor(log10Val);
+  const mant = Math.pow(10, log10Val - exp);
+  if (mant >= 9.95) {
+    return `1.0×10^${exp + 1}`;
+  }
+  return `${mant.toFixed(1)}×10^${exp}`;
+}
+
+function solveHpvMaxLog10Time(log10Space: number): number {
+  // Solve log10(t) - log10(log2(t)) = log10Space for log10(t) >= 1
+  if (log10Space <= 0.6) return 1;
+  let lo = Math.max(1, log10Space);
+  let hi = log10Space + 6;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    const val = mid - Math.log10(mid * LOG2_OF_10);
+    if (val < log10Space) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+function findWilliamsTargetCrossingLog10(eps: number): number {
+  // Asymptotic unique root of: 0.5*(p + log10(p*LOG2_OF_10)) = p / (2 - eps)
+  // Peak of lhs - rhs is at p_peak = (2 - eps) / (eps * ln(10))
+  const pPeak = (2 - eps) / (eps * Math.LN10);
+  const diff = (p: number) =>
+    0.5 * (p + Math.log10(p * LOG2_OF_10)) - p / (2 - eps);
+  let lo = Math.max(1.5, pPeak);
+  let hi = Math.max(lo + 10, 120);
+  while (diff(hi) > 0 && hi < 5000) {
+    hi *= 2;
+  }
+  if (diff(lo) <= 0) {
+    // Crossing already occurred below pPeak (e.g. eps near 0.5); find root on [1.0, lo]
+    let a = 1.0;
+    let b = lo;
+    if (diff(a) <= 0) return a;
+    for (let i = 0; i < 60; i++) {
+      const m = (a + b) / 2;
+      if (diff(m) > 0) a = m;
+      else b = m;
+    }
+    return (a + b) / 2;
+  }
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (diff(m) > 0) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+}
 
 type FKind = 'n' | 'n2' | '2n';
 type TKind = 'const' | 'boundary' | 'polylog' | 'sqrt' | 'square';
@@ -846,7 +909,7 @@ function worstCaseCalls(k: number): number {
 }
 
 const HierarchyGrowth: React.FC<{ caption?: string }> = ({ caption }) => {
-  const [tab, setTab] = useState<'time' | 'savitch'>('time');
+  const [tab, setTab] = useState<'time' | 'savitch' | 'williams'>('time');
 
   // Time hierarchy states
   const [fKind, setFKind] = useState<FKind>('n2');
@@ -860,6 +923,10 @@ const HierarchyGrowth: React.FC<{ caption?: string }> = ({ caption }) => {
   const [kLevel, setKLevel] = useState<number>(2);
   const [shortCircuit, setShortCircuit] = useState<boolean>(true);
   const [stepIdx, setStepIdx] = useState<number>(0);
+
+  // Williams 2025 vs HPV 1975 states
+  const [logTExp, setLogTExp] = useState<number>(12);
+  const [sepEps, setSepEps] = useState<number>(0.15);
 
   // Compute Time Hierarchy curves (in log2 space)
   const timeData = useMemo(() => {
@@ -974,15 +1041,71 @@ const HierarchyGrowth: React.FC<{ caption?: string }> = ({ caption }) => {
     return set;
   }, [curFrame, clampedStep, savitchData]);
 
+  // Williams 2025 vs HPV 1975 curves in double-log space (log10 t in [2, 18], log10 S in [0, 18])
+  const williamsData = useMemo(() => {
+    const pMin = 2;
+    const pMax = 18;
+    const steps = 64;
+    const pts: {
+      p: number;
+      trivial: number;
+      hpv: number;
+      williams: number;
+      logSpace: number;
+      target: number;
+    }[] = [];
+
+    for (let i = 0; i <= steps; i++) {
+      const p = pMin + ((pMax - pMin) * i) / steps;
+      const log2T = p * LOG2_OF_10;
+      const log10Log2T = Math.log10(log2T);
+      pts.push({
+        p,
+        trivial: p,
+        hpv: p - log10Log2T,
+        williams: 0.5 * (p + log10Log2T),
+        logSpace: log10Log2T,
+        target: p / (2 - sepEps),
+      });
+    }
+
+    const curLog2T = logTExp * LOG2_OF_10;
+    const curLog10Log2T = Math.log10(curLog2T);
+    const curTrivial = logTExp;
+    const curHpv = logTExp - curLog10Log2T;
+    const curWilliams = 0.5 * (logTExp + curLog10Log2T);
+    const curLogSpace = curLog10Log2T;
+    const curTarget = logTExp / (2 - sepEps);
+    const log10Compression = curHpv - curWilliams;
+    const hpvMaxTAtWilliamsSpace = solveHpvMaxLog10Time(curWilliams);
+    const crossingLog10T = findWilliamsTargetCrossingLog10(sepEps);
+
+    return {
+      pMin,
+      pMax,
+      pts,
+      curLog2T,
+      curTrivial,
+      curHpv,
+      curWilliams,
+      curLogSpace,
+      curTarget,
+      log10Compression,
+      hpvMaxTAtWilliamsSpace,
+      crossingLog10T,
+      targetBeat: curWilliams < curTarget,
+    };
+  }, [logTExp, sepEps]);
+
   return (
     <VizCard
-      eyebrow="Module 0 · 层级与空间定理实验台"
-      title="时间层级 f log f 模拟门槛 & Savitch 递归调用树"
-      description="在双标签页中分别直观检验时间层级定理的严格分离条件，以及 Savitch 定理如何用对数级栈深换取多项式空间内的可达性判定。"
+      eyebrow="Module 0 · 层级与 60 年时空定理实验台（2026.12 修订）"
+      title="时间层级门槛、Savitch 递归树 & Williams 2025 时空大跃迁"
+      description="在三标签页中分别检验时间层级定理的模拟门槛、Savitch 递归栈空间复用，以及 Ryan Williams (STOC 2025 / JACM 2026 🟢) 终结 50 年停滞的平方根空间模拟跃迁。"
       footer={
         caption ?? (
           <span>
-            <strong>试试看：</strong>在「时间层级」中选 <code>f(n)·(log₂f)^α</code> 并拖动 <code>α</code> 越过 <code>1.0</code> 观察比值曲线；再到「Savitch」中对比 <code>0 → 7</code> 与 <code>7 → 0</code>（不可达）的调用数爆炸差异。
+            <strong>试试看：</strong>在「时间层级」中拖动 <code>α</code> 越过 <code>1.0</code>；在「Savitch」中对比可达与不可达路径；再到 <strong>Tab 3</strong> 拖动 <code>log₁₀ t</code> 至 <code>12</code> 与 <code>18</code>，亲眼看 HPV 几乎贴在 <code>S = t</code> 旁而 Williams 以斜率 <code>1/2</code> 实现百万倍级空间压缩。
           </span>
         )
       }
@@ -995,6 +1118,9 @@ const HierarchyGrowth: React.FC<{ caption?: string }> = ({ caption }) => {
           </VizButton>
           <VizButton active={tab === 'savitch'} onClick={() => setTab('savitch')}>
             Tab 2 · Savitch 递归 REACH(u, v, i)
+          </VizButton>
+          <VizButton active={tab === 'williams'} onClick={() => setTab('williams')}>
+            Tab 3 · 60 年时空模拟大跃迁 (HPV 1975 vs Williams 2025)
           </VizButton>
         </div>
 
@@ -1311,7 +1437,7 @@ const HierarchyGrowth: React.FC<{ caption?: string }> = ({ caption }) => {
               />
             </div>
           </div>
-        ) : (
+        ) : tab === 'savitch' ? (
           <div className="flex flex-col gap-4">
             {/* Savitch Controls */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1710,6 +1836,463 @@ const HierarchyGrowth: React.FC<{ caption?: string }> = ({ caption }) => {
               {kLevel === 3 && '（k=3 时已自动启用剪枝，避免生成数万帧）'}
             </div>
           </div>
+        ) : (
+          (() => {
+            const wW = 660;
+            const wH = 300;
+            const wPad = { l: 64, r: 24, t: 24, b: 44 };
+            const wpW = wW - wPad.l - wPad.r;
+            const wpH = wH - wPad.t - wPad.b;
+
+            const xOfP = (p: number) =>
+              wPad.l + ((p - williamsData.pMin) / (williamsData.pMax - williamsData.pMin)) * wpW;
+            const yOfS = (ls: number) =>
+              wPad.t + wpH - (Math.max(0, Math.min(18, ls)) / 18) * wpH;
+
+            const buildPath = (fn: (pt: (typeof williamsData.pts)[number]) => number) =>
+              williamsData.pts
+                .map((pt, i) => `${i === 0 ? 'M' : 'L'}${xOfP(pt.p).toFixed(1)},${yOfS(fn(pt)).toFixed(1)}`)
+                .join(' ');
+
+            // Shaded region where Williams strictly beats HPV leading term (p >= 3.0)
+            const gapPts = williamsData.pts.filter((pt) => pt.p >= 3.0);
+            const gapPolygon =
+              gapPts.length >= 2
+                ? `${gapPts
+                    .map((pt, i) => `${i === 0 ? 'M' : 'L'}${xOfP(pt.p).toFixed(1)},${yOfS(pt.hpv).toFixed(1)}`)
+                    .join(' ')} ${[...gapPts]
+                    .reverse()
+                    .map((pt) => `L${xOfP(pt.p).toFixed(1)},${yOfS(pt.williams).toFixed(1)}`)
+                    .join(' ')} Z`
+                : '';
+
+            const xTicks = [2, 4, 6, 8, 10, 12, 14, 16, 18];
+            const yTicks = [0, 3, 6, 9, 12, 15, 18];
+            const curX = xOfP(logTExp);
+            const expLabel = (2 - sepEps).toFixed(2);
+            const invLabel = (1 / (2 - sepEps)).toFixed(3);
+            const hasCompression = williamsData.log10Compression >= 0;
+            const crossInView =
+              williamsData.crossingLog10T >= williamsData.pMin &&
+              williamsData.crossingLog10T <= williamsData.pMax;
+            const crossX = xOfP(williamsData.crossingLog10T);
+            const crossY = yOfS(williamsData.crossingLog10T / (2 - sepEps));
+
+            return (
+              <div className="flex flex-col gap-4">
+                {/* Status header badge */}
+                <div
+                  className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[0.8rem]"
+                  style={{
+                    backgroundColor: 'var(--accent-teal-soft)',
+                    borderColor: 'color-mix(in srgb, var(--accent-teal) 38%, var(--border-hairline))',
+                    color: 'var(--accent-teal)',
+                  }}
+                >
+                  <span className="font-semibold">
+                    🟢 经典定论 / 顶会评议确认：Hopcroft–Paul–Valiant (1975) &amp; Ryan Williams (STOC 2025 / JACM 2026)
+                  </span>
+                  <span className="font-mono-code text-[0.74rem]" style={{ color: 'var(--text-ink)' }}>
+                    DTIME(t) ⊆ DSPACE(√(t log t))
+                  </span>
+                </div>
+
+                {/* Sliders */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <VizSlider
+                    label="时间步数指数 log₁₀ t（t ∈ [10², 10¹⁸]）"
+                    value={logTExp}
+                    min={2}
+                    max={18}
+                    step={0.5}
+                    displayValue={`t = ${formatSciFromLog10(logTExp)} (10^${logTExp.toFixed(1)})`}
+                    onChange={setLogTExp}
+                  />
+                  <VizSlider
+                    label="分离目标参数 ε ∈ [0.05, 0.50]（下界 n^{2−ε}）"
+                    value={sepEps}
+                    min={0.05}
+                    max={0.5}
+                    step={0.05}
+                    displayValue={`ε = ${sepEps.toFixed(2)} → n^${expLabel}`}
+                    onChange={setSepEps}
+                  />
+                </div>
+
+                {/* Double-log chart */}
+                <div
+                  className="rounded-xl border p-3 overflow-x-auto flex flex-col gap-2"
+                  style={{ backgroundColor: 'var(--bg-paper)', borderColor: 'var(--border-hairline)' }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[0.75rem]">
+                    <span className="font-semibold" style={{ color: 'var(--text-ink)' }}>
+                      双对数时空模拟曲线（横轴 log₁₀ t，纵轴 log₁₀ Space）
+                    </span>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      <span style={{ color: 'var(--accent-slate)' }}>╌╌ S = t（平凡）</span>
+                      <span style={{ color: 'var(--accent-amber)' }}>━━ HPV 1975: t/log₂t 🟢</span>
+                      <span style={{ color: 'var(--accent-teal)' }}>━━ Williams 2025: √(t log₂t) 🟢</span>
+                      <span style={{ color: 'var(--accent-indigo)' }}>┄┄ 目标线 t^(1/(2−ε))</span>
+                      <span style={{ color: 'var(--accent-plum)' }}>┄┄ 对数参考 log₂t</span>
+                    </div>
+                  </div>
+
+                  <svg
+                    viewBox={`0 0 ${wW} ${wH}`}
+                    className="w-full h-auto block"
+                    role="img"
+                    aria-label="HPV 1975 与 Williams 2025 双对数时空模拟对比图"
+                  >
+                    {/* Gridlines */}
+                    {yTicks.map((yt) => {
+                      const py = yOfS(yt);
+                      return (
+                        <g key={`wy-${yt}`}>
+                          <line
+                            x1={wPad.l}
+                            y1={py}
+                            x2={wW - wPad.r}
+                            y2={py}
+                            stroke="var(--border-hairline)"
+                            strokeWidth={1}
+                          />
+                          <text
+                            x={wPad.l - 9}
+                            y={py + 4}
+                            textAnchor="end"
+                            fontSize="10.5"
+                            fill="var(--text-tertiary)"
+                            style={{ fontFamily: 'var(--font-mono)' }}
+                          >
+                            {`10^${yt}`}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    {xTicks.map((xt) => {
+                      const px = xOfP(xt);
+                      return (
+                        <g key={`wx-${xt}`}>
+                          <line
+                            x1={px}
+                            y1={wPad.t}
+                            x2={px}
+                            y2={wH - wPad.b}
+                            stroke="var(--border-hairline)"
+                            strokeWidth={0.8}
+                            strokeDasharray="2 3"
+                          />
+                          <text
+                            x={px}
+                            y={wH - wPad.b + 17}
+                            textAnchor="middle"
+                            fontSize="10.5"
+                            fill="var(--text-tertiary)"
+                            style={{ fontFamily: 'var(--font-mono)' }}
+                          >
+                            {`10^${xt}`}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Axes */}
+                    <line
+                      x1={wPad.l}
+                      y1={wPad.t}
+                      x2={wPad.l}
+                      y2={wH - wPad.b}
+                      stroke="var(--border-strong)"
+                      strokeWidth={1.2}
+                    />
+                    <line
+                      x1={wPad.l}
+                      y1={wH - wPad.b}
+                      x2={wW - wPad.r}
+                      y2={wH - wPad.b}
+                      stroke="var(--border-strong)"
+                      strokeWidth={1.2}
+                    />
+
+                    {/* Axis titles */}
+                    <text
+                      x={wPad.l + wpW / 2}
+                      y={wH - 8}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fill="var(--text-secondary)"
+                    >
+                      计算时间步数 t（对数刻度 log₁₀ t）
+                    </text>
+                    <text
+                      x={16}
+                      y={wPad.t + wpH / 2}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fill="var(--text-secondary)"
+                      transform={`rotate(-90 16 ${wPad.t + wpH / 2})`}
+                    >
+                      所需空间 S(t)（log₁₀）
+                    </text>
+
+                    {/* Shaded 50-year leap region */}
+                    {gapPolygon && (
+                      <path
+                        d={gapPolygon}
+                        fill="var(--accent-teal)"
+                        fillOpacity={0.1}
+                        stroke="none"
+                      />
+                    )}
+                    {/* Subtle slope annotation inside shaded region */}
+                    <text
+                      x={xOfP(14.5)}
+                      y={yOfS(11.3)}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="600"
+                      fill="var(--accent-teal)"
+                      opacity={0.85}
+                    >
+                      50 年突破：斜率 1 → 1/2
+                    </text>
+
+                    {/* 4 main curves + separation target line */}
+                    <path
+                      d={buildPath((pt) => pt.trivial)}
+                      fill="none"
+                      stroke="var(--accent-slate)"
+                      strokeWidth={1.7}
+                      strokeDasharray="6 4"
+                      opacity={0.8}
+                    />
+                    <path
+                      d={buildPath((pt) => pt.hpv)}
+                      fill="none"
+                      stroke="var(--accent-amber)"
+                      strokeWidth={2.5}
+                    />
+                    <path
+                      d={buildPath((pt) => pt.target)}
+                      fill="none"
+                      stroke="var(--accent-indigo)"
+                      strokeWidth={1.7}
+                      strokeDasharray="4 4"
+                      opacity={0.88}
+                    />
+                    <path
+                      d={buildPath((pt) => pt.williams)}
+                      fill="none"
+                      stroke="var(--accent-teal)"
+                      strokeWidth={3}
+                    />
+                    <path
+                      d={buildPath((pt) => pt.logSpace)}
+                      fill="none"
+                      stroke="var(--accent-plum)"
+                      strokeWidth={1.8}
+                      strokeDasharray="3 3"
+                    />
+
+                    {/* Target crossover marker when inside [10^2, 10^18] */}
+                    {crossInView && (
+                      <g>
+                        <circle
+                          cx={crossX}
+                          cy={crossY}
+                          r={6}
+                          fill="none"
+                          stroke="var(--accent-indigo)"
+                          strokeWidth={1.6}
+                          strokeDasharray="2 2"
+                        />
+                        <text
+                          x={crossX}
+                          y={Math.min(wH - wPad.b - 10, crossY + 20)}
+                          textAnchor={williamsData.crossingLog10T > 15 ? 'end' : 'middle'}
+                          fontSize="9.2"
+                          fontWeight="700"
+                          fill="var(--accent-indigo)"
+                        >
+                          {`压过 t^${invLabel}`}
+                        </text>
+                      </g>
+                    )}
+
+                    {/* Vertical cursor line at current logTExp */}
+                    <line
+                      x1={curX}
+                      y1={wPad.t}
+                      x2={curX}
+                      y2={wH - wPad.b}
+                      stroke="var(--text-ink)"
+                      strokeWidth={1.2}
+                      strokeDasharray="3 3"
+                      opacity={0.45}
+                    />
+
+                    {/* Top pill showing current logTExp */}
+                    <rect
+                      x={Math.max(wPad.l, Math.min(wW - wPad.r - 86, curX - 43))}
+                      y={wPad.t - 20}
+                      width={86}
+                      height={17}
+                      rx={8.5}
+                      fill="var(--accent-indigo)"
+                    />
+                    <text
+                      x={Math.max(wPad.l + 43, Math.min(wW - wPad.r - 43, curX))}
+                      y={wPad.t - 8.2}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight="700"
+                      fill="#ffffff"
+                      style={{ fontFamily: 'var(--font-mono)' }}
+                    >
+                      {`t = 10^${logTExp.toFixed(1)}`}
+                    </text>
+
+                    {/* Active point dots */}
+                    <circle
+                      cx={curX}
+                      cy={yOfS(williamsData.curTrivial)}
+                      r={3.8}
+                      fill="var(--accent-slate)"
+                      stroke="var(--bg-paper)"
+                      strokeWidth={1.3}
+                    />
+                    <circle
+                      cx={curX}
+                      cy={yOfS(williamsData.curHpv)}
+                      r={5}
+                      fill="var(--accent-amber)"
+                      stroke="var(--bg-paper)"
+                      strokeWidth={1.5}
+                    />
+                    <circle
+                      cx={curX}
+                      cy={yOfS(williamsData.curWilliams)}
+                      r={5.4}
+                      fill="var(--accent-teal)"
+                      stroke="var(--bg-paper)"
+                      strokeWidth={1.5}
+                    />
+                    <circle
+                      cx={curX}
+                      cy={yOfS(williamsData.curLogSpace)}
+                      r={4}
+                      fill="var(--accent-plum)"
+                      stroke="var(--bg-paper)"
+                      strokeWidth={1.3}
+                    />
+                  </svg>
+                </div>
+
+                {/* StatChips */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <StatChip
+                    label="HPV (1975 🟢) 空间 t/log₂t"
+                    value={formatSciFromLog10(williamsData.curHpv)}
+                    tone="amber"
+                  />
+                  <StatChip
+                    label="Williams (2025 🟢) √(t log₂t)"
+                    value={formatSciFromLog10(williamsData.curWilliams)}
+                    tone="teal"
+                  />
+                  <StatChip
+                    label="压缩比 (HPV ÷ Williams)"
+                    value={
+                      hasCompression
+                        ? `${formatSciFromLog10(williamsData.log10Compression)}×`
+                        : `${Math.pow(10, williamsData.log10Compression).toFixed(2)}× (未交叉)`
+                    }
+                    tone={hasCompression ? 'indigo' : 'neutral'}
+                  />
+                  <StatChip
+                    label={`线性空间 O(n) 导出时间下界`}
+                    value={`n^${expLabel}（ε=${sepEps.toFixed(2)}）`}
+                    tone="teal"
+                  />
+                </div>
+
+                {/* Fixed-space inverse insight + α corollary grid */}
+                <div
+                  className="rounded-xl border p-3.5 flex flex-col gap-3"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--bg-muted) 55%, var(--bg-surface))',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[0.8rem]">
+                    <span className="font-bold" style={{ color: 'var(--text-ink)' }}>
+                      一般推论演进：DTIME(t) ⊆ DSPACE(Õ(t^α)) ⟹ DSPACE(n) ⊄ DTIME(n^(1/α − ε))
+                    </span>
+                    <span className="font-mono-code text-[0.74rem]" style={{ color: 'var(--accent-indigo)' }}>
+                      {`同空间 S=${formatSciFromLog10(williamsData.curWilliams)}：HPV 仅至 ${formatSciFromLog10(williamsData.hpvMaxTAtWilliamsSpace)} 步 vs Williams ${formatSciFromLog10(logTExp)} 步`}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[0.77rem] leading-relaxed">
+                    <div
+                      className="rounded-lg border p-2.5"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    >
+                      <div className="font-bold mb-1" style={{ color: 'var(--accent-amber)' }}>
+                        🟢 HPV (1975)：α = 1
+                      </div>
+                      <div className="font-mono-code text-[0.74rem] mb-1" style={{ color: 'var(--text-ink)' }}>
+                        S = O(t / log t) → n^(1 − ε)
+                      </div>
+                      <div style={{ color: 'var(--text-secondary)' }}>
+                        仅省掉一个对数因子，双对数斜率仍为 1，几乎贴在平凡线 S = t 旁，无法突破线性时间。
+                      </div>
+                    </div>
+
+                    <div
+                      className="rounded-lg border p-2.5"
+                      style={{
+                        backgroundColor: 'var(--accent-teal-soft)',
+                        borderColor: 'color-mix(in srgb, var(--accent-teal) 45%, var(--border-hairline))',
+                      }}
+                    >
+                      <div className="font-bold mb-1" style={{ color: 'var(--accent-teal)' }}>
+                        🟢 Williams (2025)：α = 1/2
+                      </div>
+                      <div className="font-mono-code text-[0.74rem] mb-1" style={{ color: 'var(--text-ink)' }}>
+                        {`S = O(√(t log t)) → n^${expLabel}`}
+                      </div>
+                      <div style={{ color: 'var(--text-secondary)' }}>
+                        依托 <strong>Cook–Mertz (2024 🟢)</strong> Tree Evaluation 催化空间归约，首次证出超线性多项式分离！
+                        {williamsData.targetBeat
+                          ? ` 当前 t 下已有 √(t log₂t) < t^${invLabel}。`
+                          : ` 主阶项压过目标线（√(t log₂t) < t^${invLabel}）约在 t ≈ 10^${williamsData.crossingLog10T.toFixed(1)} 之后。`}
+                      </div>
+                    </div>
+
+                    <div
+                      className="rounded-lg border p-2.5"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+                    >
+                      <div className="font-bold mb-1" style={{ color: 'var(--accent-plum)' }}>
+                        🟡 假想极限：α → 0（开放）
+                      </div>
+                      <div className="font-mono-code text-[0.74rem] mb-1" style={{ color: 'var(--text-ink)' }}>
+                        S = O(log t) → 超多项式 n^ω(1)
+                      </div>
+                      <div style={{ color: 'var(--text-secondary)' }}>
+                        对数空间参考线（图中紫色虚线）代表极强假设；若成立将推出 P ≠ PSPACE，截至 2026.12 依然严格开放。
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-[0.72rem]" style={{ color: 'var(--text-tertiary)' }}>
+                    注：图中曲线精确绘制主阶项 <code>t</code>、<code>t / log₂ t</code>、<code>√(t log₂ t)</code>、<code>log₂ t</code>（省略大 <code>O(·)</code> 中与机器模型相关的常数因子；<code>log₂ 10 ≈ 3.3219</code>，故 <code>t = 10¹²</code> 时 <code>t/log₂t ≈ 2.5×10¹⁰</code>、<code>√(t log₂t) ≈ 6.3×10⁶</code>）。另注：两个主阶项在 <code>t ≈ 985</code> 处首次交叉。
+                  </div>
+                </div>
+              </div>
+            );
+          })()
         )}
       </div>
     </VizCard>

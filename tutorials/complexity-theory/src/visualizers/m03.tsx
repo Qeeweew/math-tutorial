@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Shuffle, AlertTriangle, CheckCircle2, Layers } from 'lucide-react';
+import { Shuffle, AlertTriangle, CheckCircle2, Layers, ShieldCheck } from 'lucide-react';
 import { VizCard, VizSlider, VizButton, StatChip } from './ui';
 
 // Deterministic PRNG (Mulberry32)
@@ -23,6 +23,958 @@ function nChooseK(n: number, k: number): number {
   }
   return Math.round(res);
 }
+
+// ============================================================================
+// 0. fine-grained-domino (2026 Fine-Grained Collapse & OV Last Fortress)
+// ============================================================================
+
+type DominoNodeId =
+  | 'seth'
+  | 'eth'
+  | 'ov'
+  | '3sum'
+  | 'apsp'
+  | 'attention'
+  | 'edit-lcs'
+  | 'geom-dyn'
+  | 'graph-radius'
+  | 'comm-uncond'
+  | 'kv-wall';
+
+interface DominoNodeSpec {
+  id: DominoNodeId;
+  shortLabel: string;
+  title: string;
+  subtitle: string;
+  badge2024: string;
+  badge2026: string;
+  status2024: string;
+  status2026: string;
+  tier2026: 'refuted' | 'fortress' | 'unconditional';
+  bound2026: string;
+  crossover: string;
+  mechanism: string;
+  refs: string;
+  svgSub2026?: string;
+}
+
+const DOMINO_NODES: Record<DominoNodeId, DominoNodeSpec> = {
+  seth: {
+    id: 'seth',
+    shortLabel: 'SETH',
+    title: 'SETH（强指数时间假设）',
+    subtitle: 'k-SAT 无统一 2^{(1−ε)n}',
+    badge2024: '🟡 主流猜想',
+    badge2026: '🔵 已证伪（银河系）',
+    status2024: '认为 lim_{k→∞} s_k = 1，作为 OV、编辑距离、Attention 等多项式下界的顶层保护伞。',
+    status2026: '🔵 已证伪（银河系算法）——因 SETH ⟹ ETH（稀疏化引理），ETH 崩塌导致 SETH 同步倒塌。',
+    tier2026: 'refuted',
+    bound2026: 'k-SAT 获统一 2^{(1−ε)n} 算法（逆否于 #3-SAT 的 2^{O(n log log n / √log n)} = 2^{o(n)}）',
+    crossover: '银河系警告：n > 10¹⁰⁸（远超宇宙原子总数 ~10⁸⁰，不影响任何现实 SAT 求解器）',
+    mechanism: '稀疏化引理 + 低次多项式替换 / 张量收缩 & 地理信息检索 (GIR)；注意 ¬SETH 推不出 ¬OV！',
+    refs: 'OpenAI & Anthropic (2026.10, Lean 4 形式化证明)；Mazor–Pass (ECCC TR26-347, 2026.11，人类初等化证明)',
+    svgSub2026: '同崩 · 2^{o(n)} 级逆否',
+  },
+  eth: {
+    id: 'eth',
+    shortLabel: 'ETH',
+    title: 'ETH（指数时间假设）',
+    subtitle: '3-SAT 无 2^{o(n)}',
+    badge2024: '🟡 核心承重墙',
+    badge2026: '🔵 已证伪（银河系）',
+    status2024: '断言 3-SAT 不存在 2^{o(n)} 算法，统治参数复杂性与 PCP 细粒度下界。',
+    status2026: '🔵 已证伪（银河系算法）——确定性亚指数时间算法突破 2^{o(n)} 屏障。',
+    tier2026: 'refuted',
+    bound2026: '#3-SAT 确定性算法 2^{O(n log log n / √log n)}',
+    crossover: '银河系警告：n > 10¹⁰⁸（天文级隐含常数，工程界 SAT 求解仍按指数规划）',
+    mechanism: '稀疏化 + 低次多项式替换 / 张量收缩 & 地理信息检索 (GIR)，已获多方独立与人类初等化证明。',
+    refs: 'OpenAI & Anthropic (2026.10, Lean 4)；Mazor–Pass (ECCC TR26-347, 2026.11)',
+    svgSub2026: '2^{O(n loglog n/√log n)}',
+  },
+  ov: {
+    id: 'ov',
+    shortLabel: 'OV 假设',
+    title: 'OV 假设（正交向量假设）',
+    subtitle: '正交向量无 O(n^{2−ε})',
+    badge2024: '🟡 SETH 推论基石',
+    badge2026: '🟡 孤悬堡垒（承压）',
+    status2024: '常由 SETH 推出（Williams 2005：SETH ⟹ OV），被视为受 SETH 庇护的次级基石。',
+    status2026: '🟡 孤悬的最后主要堡垒（严格开放）——保护伞失效，但 ¬SETH 推不出 ¬OV！',
+    tier2026: 'fortress',
+    bound2026: '尚无真亚二次 O(n^{2−ε})；最佳仍为 Abboud–Williams–Yu (2015) 的 n^{2 − 1/O(log d)}',
+    crossover: '尚未被证伪（当前仍在承受极高强度研究压力，一旦破壁将动摇 Attention 与序列对齐下界）',
+    mechanism: 'SETH ⟹ OV 仅为单向蕴含；在没有直接亚二次 OV 算法之前，所有 OV 归约下界依然有效。',
+    refs: 'Williams (2005, SETH→OV)；Abboud–Williams–Yu (SODA 2015)；截至 2026.12 依然严格开放',
+    svgSub2026: '无 O(n^{2−ε}) · 孤堡承压',
+  },
+  '3sum': {
+    id: '3sum',
+    shortLabel: '3SUM',
+    title: '3SUM 假设',
+    subtitle: 'a+b+c=0 无 O(n^{2−ε})',
+    badge2024: '🟡 三大锚点之一',
+    badge2026: '🔵 已证伪（银河系）',
+    status2024: '判定 n 个数中是否存在 a+b+c=0 被认为无真正亚二次 O(n^{2−ε}) 算法。',
+    status2026: '🔵 已证伪（银河系算法）——突破 n² 屏障，指数获常数级绝对节省。',
+    tier2026: 'refuted',
+    bound2026: 'O(n^{1.9992})（指数节省 ε = 0.0008）',
+    crossover: '银河系警告：巨大隐藏常数（仅具理论突破意义，现实工程仍用排序双指针 O(n²)）',
+    mechanism: '改造 Schönhage 10-乘法恒等式的稀疏指定位置薄矩阵乘积（已获 Lovett / Karingula 初等简化）。',
+    refs: 'Alman & Vassilevska Williams + Claude (arXiv:2610.06783, 2026.10)',
+    svgSub2026: 'O(n^{1.9992})',
+  },
+  apsp: {
+    id: 'apsp',
+    shortLabel: 'APSP',
+    title: 'APSP 假设（全对最短路）',
+    subtitle: '加权图无 O(n^{3−ε})',
+    badge2024: '🟡 三大锚点之一',
+    badge2026: '🔵 已证伪（银河系）',
+    status2024: '一般加权图全对最短路径被认为无真正亚三次 O(n^{3−ε}) 算法。',
+    status2026: '🔵 已证伪（银河系算法）——(min, +) 矩阵乘法与 APSP 突破 n³ 魔咒。',
+    tier2026: 'refuted',
+    bound2026: 'O(n^{2.9995})（指数节省 ε = 0.0005）',
+    crossover: '银河系警告：天文级常数（工程上仍使用 Floyd–Warshall / Dijkstra / Johnson）',
+    mechanism: '与 3SUM 同源：基于稀疏指定位置薄矩阵乘积加速 (min, +) 乘积。',
+    refs: 'Alman & Vassilevska Williams + Claude (arXiv:2610.06783, 2026.10)',
+    svgSub2026: 'O(n^{2.9995})',
+  },
+  attention: {
+    id: 'attention',
+    shortLabel: 'Attention 下界',
+    title: 'Alman–Song Attention 亚二次下界',
+    subtitle: 'B = Θ(√log n) 亚二次墙',
+    badge2024: '🟡 常述为 SETH 下界',
+    badge2026: '🟡 现以 OV 为条件',
+    status2024: '常被称为“SETH 下的 Attention 二次相变”：B = Θ(√log n) 时无 O(n^{2−ε}) 近似算法。',
+    status2026: '🟡 定理主体存活，前提重挂于孤悬的 OV 假设（原 2023 证明实际经 SETH→OV→Attention）。',
+    tier2026: 'fortress',
+    bound2026: 'B = o(√log n) 有 n^{1+o(1)} 算法；B = Θ(√log n) 在 OV 下无 O(n^{2−ε}) 算法',
+    crossover: '相变阈值 B = √ln n ≈ 3.1–3.7，对长上下文注意力工程设计仍具直接指导意义',
+    mechanism: '2026.10 SETH 倒塌并未给出快速 Attention；只需将归约前提收窄至依然开放的 OV 假设。',
+    refs: 'Alman & Song (NeurIPS 2023)；2026.12 归约重标为 OV 假设条件',
+    svgSub2026: '挂于孤悬 OV 假设',
+  },
+  'edit-lcs': {
+    id: 'edit-lcs',
+    shortLabel: 'Edit / LCS',
+    title: '编辑距离 / 最长公共子序列 (LCS)',
+    subtitle: '序列对齐无 O(n^{2−ε})',
+    badge2024: '🟡 SETH 条件二次墙',
+    badge2026: '🟡 现以 OV 为条件',
+    status2024: '经典的 SETH-hard 多项式下界（Backurs–Indyk 2015, Bringmann–Künnemann 2015）。',
+    status2026: '🟡 依然开放且未破壁：原归约经由 OV，现作为孤悬 OV 假设的直接推论存活。',
+    tier2026: 'fortress',
+    bound2026: '在 OV 假设下无 O(n^{2−ε}) 精确算法；最佳仍为经典 O(n² / log² n)',
+    crossover: '尚未出现任何真正亚二次算法（无论是实用还是银河系级别）',
+    mechanism: '归约实际链条为 OV → Edit Distance / LCS，故 ¬SETH 不触发序列对齐崩塌。',
+    refs: 'Backurs & Indyk (STOC 2015)；Bringmann & Künnemann (FOCS 2015)',
+    svgSub2026: '挂于孤悬 OV 假设',
+  },
+  'geom-dyn': {
+    id: 'geom-dyn',
+    shortLabel: '几何 / 动态图',
+    title: '计算几何 / 动态图下界',
+    subtitle: '3SUM 归约推论族',
+    badge2024: '🟡 依赖 3SUM 假设',
+    badge2026: '🔵 前提已破 · 需重检',
+    status2024: '共线点判定、三角覆盖与多种动态图维护下界依赖 3SUM 假设排除 O(n^{2−ε})。',
+    status2026: '🔵 条件前提失效：与 3SUM 双向等价的问题同步获得亚二次算法；单向归约下界失据。',
+    tier2026: 'refuted',
+    bound2026: '等价族同步突破 O(n^{2−δ})（常数受 3SUM O(n^{1.9992}) 支配）',
+    crossover: '银河系常数警告：现实几何库与动态图引擎仍按 O(n²) 级别设计',
+    mechanism: '3SUM 破壁通过细粒度等价归约传导，但仅限与 3SUM 双向可归约的问题。',
+    refs: 'Gajentaan & Overmars (1995)；Alman & Vassilevska Williams (arXiv:2610.06783)',
+    svgSub2026: '前提已失效',
+  },
+  'graph-radius': {
+    id: 'graph-radius',
+    shortLabel: '图半径 / 负权三角',
+    title: '图半径 / 中心 / 负权三角形',
+    subtitle: 'APSP 细粒度等价族',
+    badge2024: '🟡 依赖 APSP 假设',
+    badge2026: '🔵 等价族同步破壁',
+    status2024: '与 APSP 双向细粒度等价（Williams & Williams 2010），被排除真正亚三次算法。',
+    status2026: '🔵 同步破壁：由 APSP O(n^{2.9995}) 经双向归约导出 O(n^{3−δ}) 算法。',
+    tier2026: 'refuted',
+    bound2026: '负权三角形、最小权环、图半径/中位数等均获 O(n^{3−δ}) 理论算法',
+    crossover: '银河系常数警告：工程场景仍采用稀疏 Dijkstra / 标准矩阵算法',
+    mechanism: '细粒度等价类的双刃剑：APSP 一破，整族等价图问题一同跨过 n³ 门槛。',
+    refs: 'Williams & Williams (FOCS 2010 / JACM 2018)；Alman & Vassilevska Williams (arXiv:2610.06783)',
+    svgSub2026: '双向等价同步破',
+  },
+  'comm-uncond': {
+    id: 'comm-uncond',
+    shortLabel: '无条件通信',
+    title: '无条件通信复杂性（INDEX / DISJ / 矩阵秩）',
+    subtitle: '信息论与代数秩硬下界',
+    badge2024: '🟢 绝对无条件',
+    badge2026: '🟢 绝对无条件 · 毫发无损',
+    status2024: '不依赖任何未证猜想，直接由鸽巢原理、愚弄集、矩阵秩与互信息熵严格证出。',
+    status2026: '🟢 绝对无条件 · 毫发无损——与 ETH/SETH/3SUM/APSP 地震完全绝缘！',
+    tier2026: 'unconditional',
+    bound2026: 'D(EQₙ) = Ω(n)，R(DISJₙ) = Ω(n)，D→(INDEXₙ) = Ω(n)',
+    crossover: '全尺度精确成立：对任意输入规模 n、任意算力乃至无限时间预处理均生效',
+    mechanism: '通信矩阵信息切面不可压缩，彻底免疫任何未来算法发现或 Lean 形式化证伪。',
+    refs: 'Yao (1979)；Kalyanasundaram–Schnitger (1992)；Razborov (1992)',
+    svgSub2026: 'INDEX · DISJ · 矩阵秩',
+  },
+  'kv-wall': {
+    id: 'kv-wall',
+    shortLabel: 'KV-Cache 墙',
+    title: 'KV-Cache Ω(n) 墙 & 单层多跳墙',
+    subtitle: '显存与组合宽度绝对下界',
+    badge2024: '🟢 无条件硬下界',
+    badge2026: '🟢 绝对无条件 · 毫发无损',
+    status2024: '由 INDEX 单向通信与 Pointer Chasing 证出的 Transformer 显存与单层深度硬瓶颈。',
+    status2026: '🟢 绝对无条件 · 毫发无损——AI 系统中最经得起历史检验的“铁律级”下界。',
+    tier2026: 'unconditional',
+    bound2026: '精确长上下文检索显存 Ω(n)；单层两跳 Pointer Chasing 宽度 Ω(N log N)',
+    crossover: '直接解释现实 LLM 推理 KV-Cache 显存瓶颈与 CoT/多层推理的必要性',
+    mechanism: '哪怕明天 OV 与 P vs NP 全被解决，这两堵基于信息论切面的墙依然纹丝不动。',
+    refs: 'Peng, Narayanan & Papadimitriou (NeurIPS 2024)；INDEX 单向通信归约',
+    svgSub2026: '& 单层多跳 Pointer 墙',
+  },
+};
+
+const QUICK_NODE_ORDER: DominoNodeId[] = [
+  'seth',
+  'eth',
+  'ov',
+  '3sum',
+  'apsp',
+  'attention',
+  'comm-uncond',
+  'kv-wall',
+];
+
+const FineGrainedDomino: React.FC<{ caption?: string }> = ({ caption }) => {
+  const [era, setEra] = useState<'2024' | '2026'>('2026');
+  const [selectedId, setSelectedId] = useState<DominoNodeId>('ov');
+
+  const is2026 = era === '2026';
+  const active = DOMINO_NODES[selectedId];
+
+  const getNodeStyle = (id: DominoNodeId) => {
+    const spec = DOMINO_NODES[id];
+    const isSel = selectedId === id;
+    if (spec.tier2026 === 'unconditional') {
+      return {
+        fill: 'var(--accent-teal-soft)',
+        stroke: 'var(--accent-teal)',
+        text: 'var(--accent-teal)',
+        badgeBg: 'var(--accent-teal)',
+        badgeFg: '#ffffff',
+        struck: false,
+        dash: undefined as string | undefined,
+        isSel,
+      };
+    }
+    if (!is2026) {
+      return {
+        fill: 'var(--accent-indigo-soft)',
+        stroke: 'var(--accent-indigo)',
+        text: 'var(--accent-indigo)',
+        badgeBg: 'var(--bg-surface)',
+        badgeFg: 'var(--accent-indigo)',
+        struck: false,
+        dash: undefined as string | undefined,
+        isSel,
+      };
+    }
+    if (spec.tier2026 === 'refuted') {
+      return {
+        fill: 'var(--accent-plum-soft)',
+        stroke: 'var(--accent-plum)',
+        text: 'var(--accent-plum)',
+        badgeBg: 'var(--accent-plum)',
+        badgeFg: '#ffffff',
+        struck: true,
+        dash: '5 3',
+        isSel,
+      };
+    }
+    // fortress (OV, Attention, Edit/LCS)
+    return {
+      fill: 'var(--accent-amber-soft)',
+      stroke: 'var(--accent-amber)',
+      text: 'var(--accent-amber)',
+      badgeBg: 'var(--accent-amber)',
+      badgeFg: '#ffffff',
+      struck: false,
+      dash: undefined as string | undefined,
+      isSel,
+    };
+  };
+
+  const renderNodeBox = (
+    id: DominoNodeId,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    compact = false,
+  ) => {
+    const spec = DOMINO_NODES[id];
+    const st = getNodeStyle(id);
+    const cx = x + w / 2;
+    const badgeText = is2026 ? spec.badge2026 : spec.badge2024;
+    const bottomText = is2026 && spec.svgSub2026 ? spec.svgSub2026 : spec.subtitle;
+
+    return (
+      <g
+        key={id}
+        onClick={() => setSelectedId(id)}
+        style={{ cursor: 'pointer' }}
+        role="button"
+        tabIndex={0}
+        aria-label={`查看节点 ${spec.title}`}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setSelectedId(id);
+          }
+        }}
+      >
+        {st.isSel && (
+          <rect
+            x={x - 4}
+            y={y - 4}
+            width={w + 8}
+            height={h + 8}
+            rx={15}
+            fill="none"
+            stroke={st.stroke}
+            strokeWidth={2}
+            opacity={0.45}
+          />
+        )}
+        <rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={11}
+          fill={st.fill}
+          stroke={st.stroke}
+          strokeWidth={st.isSel ? 2.6 : 1.7}
+          strokeDasharray={st.dash}
+        />
+        {compact ? (
+          <>
+            <text
+              x={cx}
+              y={y + 25}
+              textAnchor="middle"
+              fontSize="12"
+              fontWeight="700"
+              fill={spec.tier2026 === 'unconditional' ? 'var(--accent-teal)' : 'var(--text-ink)'}
+              style={{
+                textDecoration: st.struck ? 'line-through' : 'none',
+              }}
+            >
+              {spec.id === 'graph-radius'
+                ? '图半径 / 中心 / 负权三角'
+                : spec.id === 'geom-dyn'
+                  ? '计算几何 / 动态图下界'
+                  : spec.id === 'comm-uncond'
+                    ? '无条件通信复杂性'
+                    : 'KV-Cache Ω(n) 墙'}
+            </text>
+            <text
+              x={cx}
+              y={y + 45}
+              textAnchor="middle"
+              fontSize="10.2"
+              fontWeight={is2026 && spec.tier2026 === 'refuted' ? '700' : '500'}
+              fill={st.text}
+            >
+              {is2026 ? (spec.svgSub2026 ?? spec.subtitle) : spec.subtitle}
+            </text>
+          </>
+        ) : (
+          <>
+            {/* Status pill inside top of node */}
+            <rect
+              x={cx - Math.min(w - 18, badgeText.length * 7.8 + 18) / 2}
+              y={y + 8}
+              width={Math.min(w - 18, badgeText.length * 7.8 + 18)}
+              height={17}
+              rx={8.5}
+              fill={st.badgeBg}
+              stroke={st.badgeBg === 'var(--bg-surface)' ? st.stroke : 'none'}
+              strokeWidth={0.8}
+            />
+            <text
+              x={cx}
+              y={y + 19.8}
+              textAnchor="middle"
+              fontSize="9"
+              fontWeight="700"
+              fill={st.badgeFg}
+            >
+              {badgeText}
+            </text>
+
+            {/* Title */}
+            <text
+              x={cx}
+              y={y + (h >= 80 ? 43 : 41)}
+              textAnchor="middle"
+              fontSize={id === 'seth' ? '15.5' : id === 'attention' ? '12.8' : '13.8'}
+              fontWeight="800"
+              fill="var(--text-ink)"
+              style={{
+                textDecoration: st.struck ? 'line-through' : 'none',
+              }}
+            >
+              {id === 'attention'
+                ? 'Alman–Song Attention'
+                : id === 'edit-lcs'
+                  ? '编辑距离 / LCS'
+                  : spec.shortLabel}
+            </text>
+
+            {/* Subtitle */}
+            <text
+              x={cx}
+              y={y + (h >= 80 ? 60 : 57)}
+              textAnchor="middle"
+              fontSize="10.2"
+              fill="var(--text-secondary)"
+            >
+              {spec.subtitle}
+            </text>
+
+            {/* Extra 2026 bound readout line */}
+            {h >= 76 && (
+              <text
+                x={cx}
+                y={y + h - 8}
+                textAnchor="middle"
+                fontSize="9.3"
+                fontWeight="700"
+                fill={st.text}
+                style={{ fontFamily: 'var(--font-mono)' }}
+              >
+                {is2026 ? bottomText : '点击查看详情'}
+              </text>
+            )}
+          </>
+        )}
+      </g>
+    );
+  };
+
+  return (
+    <VizCard
+      eyebrow="Module 3 · 2026 细粒度复杂性大地震（四级确定性标尺）"
+      title="2026 细粒度复杂性大地震：假设多米诺坍塌与 OV 孤堡图谱"
+      description={
+        caption ||
+        '一键切换 2024 经典版图与 2026.12 真实版图：看 ETH、SETH、3SUM、APSP 如何接连被银河系算法证伪，OV 为何成为孤悬的最后堡垒，以及无条件通信复杂性为何始终毫发无损。'
+      }
+      footer={
+        <span>
+          <strong>核心警示：</strong><code>SETH ⟹ OV</code> 是单向蕴含，因此 <code>¬SETH</code> <strong>推不出</strong> <code>¬OV</code>！点击图中任意节点查看 2024 旧态、2026.12 精确算法界、实用交叉点与原始文献。
+        </span>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {/* Era Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <VizButton active={!is2026} onClick={() => setEra('2024')}>
+              2024 经典版图（坍塌前）
+            </VizButton>
+            <VizButton active={is2026} onClick={() => setEra('2026')}>
+              2026.12 真实版图（大地震后）
+            </VizButton>
+          </div>
+          <span
+            className="text-[0.76rem] font-semibold px-2.5 py-1 rounded-full border"
+            style={{
+              backgroundColor: is2026 ? 'var(--accent-plum-soft)' : 'var(--accent-indigo-soft)',
+              borderColor: is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)',
+              color: is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)',
+            }}
+          >
+            {is2026 ? '4 大假设倒塌 · 1 座孤堡承压 · 1 道绝对防线' : '坍塌前：主流默认五大猜想均成立'}
+          </span>
+        </div>
+
+        {/* Main Implication Diagram SVG */}
+        <div
+          className="rounded-xl border p-2.5 overflow-x-auto"
+          style={{ backgroundColor: 'var(--bg-paper)', borderColor: 'var(--border-hairline)' }}
+        >
+          <svg
+            viewBox="0 0 920 518"
+            className="w-full h-auto block select-none"
+            style={{ minWidth: '660px' }}
+            role="img"
+            aria-label="细粒度复杂性假设蕴含与 2026 坍塌图谱"
+          >
+            <defs>
+              <marker id="fgd-arrow-indigo" markerWidth="8" markerHeight="8" refX="6.5" refY="3.5" orient="auto">
+                <path d="M0,0 L7.5,3.5 L0,7 z" fill="var(--accent-indigo)" />
+              </marker>
+              <marker id="fgd-arrow-plum" markerWidth="8" markerHeight="8" refX="6.5" refY="3.5" orient="auto">
+                <path d="M0,0 L7.5,3.5 L0,7 z" fill="var(--accent-plum)" />
+              </marker>
+              <marker id="fgd-arrow-amber" markerWidth="8" markerHeight="8" refX="6.5" refY="3.5" orient="auto">
+                <path d="M0,0 L7.5,3.5 L0,7 z" fill="var(--accent-amber)" />
+              </marker>
+              <marker id="fgd-arrow-teal" markerWidth="8" markerHeight="8" refX="6.5" refY="3.5" orient="auto">
+                <path d="M0,0 L7.5,3.5 L0,7 z" fill="var(--accent-teal)" />
+              </marker>
+            </defs>
+
+            {/* Top-right Legend Box */}
+            <rect
+              x={538}
+              y={24}
+              width={358}
+              height={76}
+              rx={11}
+              fill="var(--bg-surface)"
+              stroke="var(--border-hairline)"
+              strokeWidth={1.2}
+            />
+            <text x={556} y={44} fontSize="10.5" fontWeight="700" fill="var(--text-ink)">
+              2026.12 确定性图例（点击任意节点检视详情）
+            </text>
+            <rect x={556} y={56} width={12} height={12} rx={3} fill="var(--accent-plum-soft)" stroke="var(--accent-plum)" strokeWidth={1.5} strokeDasharray="3 2" />
+            <text x={574} y={66} fontSize="9.8" fill="var(--text-secondary)">🔵 已证伪（银河系）</text>
+            <rect x={682} y={56} width={12} height={12} rx={3} fill="var(--accent-amber-soft)" stroke="var(--accent-amber)" strokeWidth={1.5} />
+            <text x={700} y={66} fontSize="9.8" fill="var(--text-secondary)">🟡 孤堡开放</text>
+            <rect x={776} y={56} width={12} height={12} rx={3} fill="var(--accent-teal-soft)" stroke="var(--accent-teal)" strokeWidth={1.5} />
+            <text x={794} y={66} fontSize="9.8" fill="var(--text-secondary)">🟢 无条件硬墙</text>
+            <text x={556} y={87} fontSize="9.2" fill="var(--text-tertiary)">
+              实线：当前有效归约/蕴含　虚线：保护伞断开或前提已失效
+            </text>
+
+            {/* Unconditional Fortress dashed shield box (bottom-right) */}
+            <rect
+              x={448}
+              y={386}
+              width={452}
+              height={116}
+              rx={14}
+              fill="var(--accent-teal-soft)"
+              fillOpacity={0.34}
+              stroke="var(--accent-teal)"
+              strokeWidth={1.9}
+              strokeDasharray="7 4"
+            />
+            <rect
+              x={470}
+              y={376}
+              width={296}
+              height={22}
+              rx={11}
+              fill="var(--accent-teal)"
+            />
+            <text
+              x={618}
+              y={390.5}
+              textAnchor="middle"
+              fontSize="10.2"
+              fontWeight="700"
+              fill="#ffffff"
+            >
+              🟢 无条件绝对防线 · 与细粒度猜想完全解耦
+            </text>
+
+            {/* Logic Warning Card (bottom-left) */}
+            <rect
+              x={24}
+              y={406}
+              width={404}
+              height={96}
+              rx={12}
+              fill={is2026 ? 'var(--accent-amber-soft)' : 'var(--accent-indigo-soft)'}
+              fillOpacity={0.55}
+              stroke={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+              strokeWidth={1.3}
+            />
+            <text
+              x={42}
+              y={431}
+              fontSize="11.8"
+              fontWeight="800"
+              fill={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+            >
+              {is2026
+                ? '关键逻辑诊断：¬SETH 推不出 ¬OV！'
+                : '坍塌前视角：SETH 撑起整片左半壁下界'}
+            </text>
+            <text x={42} y={454} fontSize="10.4" fill="var(--text-ink)">
+              {is2026
+                ? '• SETH ⟹ ETH 为单向蕴含，故 #3-SAT 破壁直接击倒 ETH 与 SETH。'
+                : '• 稀疏化引理给出 SETH ⟹ ETH；Williams (2005) 给出 SETH ⟹ OV。'}
+            </text>
+            <text x={42} y={474} fontSize="10.4" fill="var(--text-ink)">
+              {is2026
+                ? '• SETH ⟹ OV 同为单向：保护伞失效后，OV 与 Attention 下界仍存活！'
+                : '• 当时 Alman–Song Attention 与 Edit/LCS 常被统称为“SETH 下界”。'}
+            </text>
+            <text x={42} y={491} fontSize="9.4" fill="var(--text-tertiary)">
+              {is2026
+                ? '• 所有 2026 证伪算法均为银河系常数，不改变现实工程求解复杂度。'
+                : '• 点击右上「2026.12 真实版图」观看大地震后的完整多米诺变化。'}
+            </text>
+
+            {/* === ARROWS === */}
+
+            {/* 1. SETH -> ETH */}
+            <line
+              x1={175}
+              y1={100}
+              x2={118}
+              y2={161}
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={2.2}
+              strokeDasharray={is2026 ? '5 4' : undefined}
+              markerEnd={is2026 ? 'url(#fgd-arrow-plum)' : 'url(#fgd-arrow-indigo)'}
+            />
+            <rect
+              x={55}
+              y={119}
+              width={122}
+              height={20}
+              rx={10}
+              fill="var(--bg-paper)"
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={1}
+            />
+            <text
+              x={116}
+              y={132.5}
+              textAnchor="middle"
+              fontSize="9.4"
+              fontWeight="700"
+              fill={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+            >
+              {is2026 ? '¬ETH ⟹ ¬SETH 同崩' : '稀疏化引理 ⟹'}
+            </text>
+
+            {/* 2. SETH -> OV */}
+            <line
+              x1={275}
+              y1={100}
+              x2={331}
+              y2={161}
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={2.2}
+              strokeDasharray={is2026 ? '5 4' : undefined}
+              markerEnd={is2026 ? 'url(#fgd-arrow-plum)' : 'url(#fgd-arrow-indigo)'}
+              opacity={is2026 ? 0.72 : 1}
+            />
+            <rect
+              x={is2026 ? 244 : 276}
+              y={119}
+              width={is2026 ? 236 : 138}
+              height={20}
+              rx={10}
+              fill={is2026 ? 'var(--accent-plum-soft)' : 'var(--bg-paper)'}
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={is2026 ? 1.3 : 1}
+            />
+            <text
+              x={is2026 ? 362 : 345}
+              y={132.5}
+              textAnchor="middle"
+              fontSize="9.3"
+              fontWeight="700"
+              fill={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+            >
+              {is2026 ? '保护伞失效，但 ¬SETH 推不出 ¬OV！' : 'Williams (2005) ⟹'}
+            </text>
+
+            {/* 3. OV -> Alman–Song Attention */}
+            <line
+              x1={284}
+              y1={248}
+              x2={156}
+              y2={305}
+              stroke={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+              strokeWidth={2.5}
+              markerEnd={is2026 ? 'url(#fgd-arrow-amber)' : 'url(#fgd-arrow-indigo)'}
+            />
+            <rect
+              x={145}
+              y={266}
+              width={118}
+              height={19}
+              rx={9.5}
+              fill="var(--bg-paper)"
+              stroke={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+              strokeWidth={1}
+            />
+            <text
+              x={204}
+              y={279}
+              textAnchor="middle"
+              fontSize="9.2"
+              fontWeight="700"
+              fill={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+            >
+              {is2026 ? '实线存活 · 仅依赖 OV' : 'B = Θ(√log n) 归约'}
+            </text>
+
+            {/* 4. OV -> Edit Distance / LCS */}
+            <line
+              x1={346}
+              y1={248}
+              x2={346}
+              y2={304}
+              stroke={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+              strokeWidth={2.3}
+              markerEnd={is2026 ? 'url(#fgd-arrow-amber)' : 'url(#fgd-arrow-indigo)'}
+            />
+            <rect
+              x={301}
+              y={266}
+              width={90}
+              height={19}
+              rx={9.5}
+              fill="var(--bg-paper)"
+              stroke={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+              strokeWidth={1}
+            />
+            <text
+              x={346}
+              y={279}
+              textAnchor="middle"
+              fontSize="9.2"
+              fontWeight="700"
+              fill={is2026 ? 'var(--accent-amber)' : 'var(--accent-indigo)'}
+            >
+              {is2026 ? '实线存活' : 'BI (2015) 归约'}
+            </text>
+
+            {/* 5. 3SUM -> geom-dyn */}
+            <line
+              x1={561}
+              y1={248}
+              x2={561}
+              y2={295}
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={2.1}
+              strokeDasharray={is2026 ? '5 4' : undefined}
+              markerEnd={is2026 ? 'url(#fgd-arrow-plum)' : 'url(#fgd-arrow-indigo)'}
+              opacity={is2026 ? 0.72 : 1}
+            />
+            <rect
+              x={513}
+              y={262}
+              width={96}
+              height={19}
+              rx={9.5}
+              fill="var(--bg-paper)"
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={1}
+            />
+            <text
+              x={561}
+              y={275}
+              textAnchor="middle"
+              fontSize="9.2"
+              fontWeight="700"
+              fill={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+            >
+              {is2026 ? '前提已崩塌' : '细粒度归约'}
+            </text>
+
+            {/* 6. APSP -> graph-radius */}
+            <line
+              x1={794}
+              y1={248}
+              x2={794}
+              y2={295}
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={2.1}
+              strokeDasharray={is2026 ? '5 4' : undefined}
+              markerEnd={is2026 ? 'url(#fgd-arrow-plum)' : 'url(#fgd-arrow-indigo)'}
+              opacity={is2026 ? 0.72 : 1}
+            />
+            <rect
+              x={746}
+              y={262}
+              width={96}
+              height={19}
+              rx={9.5}
+              fill="var(--bg-paper)"
+              stroke={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+              strokeWidth={1}
+            />
+            <text
+              x={794}
+              y={275}
+              textAnchor="middle"
+              fontSize="9.2"
+              fontWeight="700"
+              fill={is2026 ? 'var(--accent-plum)' : 'var(--accent-indigo)'}
+            >
+              {is2026 ? '等价族同破' : '双向等价归约'}
+            </text>
+
+            {/* 7. Unconditional comm -> KV-Cache wall */}
+            <line
+              x1={658}
+              y1={454}
+              x2={690}
+              y2={454}
+              stroke="var(--accent-teal)"
+              strokeWidth={2.6}
+              markerEnd="url(#fgd-arrow-teal)"
+            />
+
+            {/* === NODES === */}
+            {renderNodeBox('seth', 105, 24, 240, 76)}
+            {renderNodeBox('eth', 24, 166, 185, 82)}
+            {renderNodeBox('ov', 236, 166, 194, 82)}
+            {renderNodeBox('3sum', 462, 166, 198, 82)}
+            {renderNodeBox('apsp', 692, 166, 204, 82)}
+            {renderNodeBox('attention', 24, 308, 210, 78)}
+            {renderNodeBox('edit-lcs', 254, 308, 184, 78)}
+            {renderNodeBox('geom-dyn', 462, 300, 198, 66, true)}
+            {renderNodeBox('graph-radius', 692, 300, 204, 66, true)}
+            {renderNodeBox('comm-uncond', 464, 422, 194, 64, true)}
+            {renderNodeBox('kv-wall', 694, 422, 190, 64, true)}
+          </svg>
+        </div>
+
+        {/* Quick node jump pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[0.76rem] font-medium mr-1" style={{ color: 'var(--text-tertiary)' }}>
+            快速检视节点：
+          </span>
+          {QUICK_NODE_ORDER.map((id) => (
+            <VizButton
+              key={id}
+              active={selectedId === id}
+              onClick={() => setSelectedId(id)}
+            >
+              {DOMINO_NODES[id].shortLabel}
+            </VizButton>
+          ))}
+        </div>
+
+        {/* Node Detail Card */}
+        <div
+          className="rounded-xl border p-4 flex flex-col gap-3"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor:
+              active.tier2026 === 'unconditional'
+                ? 'color-mix(in srgb, var(--accent-teal) 50%, var(--border-hairline))'
+                : active.tier2026 === 'fortress'
+                  ? 'color-mix(in srgb, var(--accent-amber) 50%, var(--border-hairline))'
+                  : 'color-mix(in srgb, var(--accent-plum) 45%, var(--border-hairline))',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {active.tier2026 === 'unconditional' ? (
+                <ShieldCheck size={18} style={{ color: 'var(--accent-teal)' }} />
+              ) : active.tier2026 === 'fortress' ? (
+                <AlertTriangle size={18} style={{ color: 'var(--accent-amber)' }} />
+              ) : (
+                <AlertTriangle size={18} style={{ color: 'var(--accent-plum)' }} />
+              )}
+              <h5 className="font-editorial text-[1.02rem] font-bold m-0" style={{ color: 'var(--text-ink)' }}>
+                {active.title}
+              </h5>
+            </div>
+            <span
+              className="text-[0.75rem] font-bold px-2.5 py-0.5 rounded-full"
+              style={{
+                backgroundColor:
+                  active.tier2026 === 'unconditional'
+                    ? 'var(--accent-teal-soft)'
+                    : active.tier2026 === 'fortress'
+                      ? 'var(--accent-amber-soft)'
+                      : 'var(--accent-plum-soft)',
+                color:
+                  active.tier2026 === 'unconditional'
+                    ? 'var(--accent-teal)'
+                    : active.tier2026 === 'fortress'
+                      ? 'var(--accent-amber)'
+                      : 'var(--accent-plum)',
+              }}
+            >
+              {active.badge2026}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[0.8rem] leading-relaxed">
+            <div
+              className="rounded-lg border p-2.5"
+              style={{ backgroundColor: 'var(--bg-muted)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="text-[0.72rem] font-bold mb-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                2024 旧态
+              </div>
+              <div style={{ color: 'var(--text-secondary)' }}>{active.status2024}</div>
+            </div>
+
+            <div
+              className="rounded-lg border p-2.5"
+              style={{ backgroundColor: 'var(--bg-muted)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="text-[0.72rem] font-bold mb-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                2026.12 真实状态
+              </div>
+              <div style={{ color: 'var(--text-ink)' }}>{active.status2026}</div>
+            </div>
+
+            <div
+              className="rounded-lg border p-2.5"
+              style={{ backgroundColor: 'var(--bg-paper)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="text-[0.72rem] font-bold mb-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                2026 精确算法界
+              </div>
+              <div className="font-mono-code text-[0.76rem]" style={{ color: 'var(--text-ink)' }}>
+                {active.bound2026}
+              </div>
+            </div>
+
+            <div
+              className="rounded-lg border p-2.5"
+              style={{ backgroundColor: 'var(--bg-paper)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="text-[0.72rem] font-bold mb-0.5" style={{ color: 'var(--text-tertiary)' }}>
+                实用交叉点 / 工程影响
+              </div>
+              <div style={{ color: 'var(--text-secondary)' }}>{active.crossover}</div>
+            </div>
+          </div>
+
+          <div
+            className="rounded-lg border px-3 py-2 text-[0.78rem] flex flex-col gap-1"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--bg-muted) 45%, var(--bg-surface))',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <div>
+              <strong style={{ color: 'var(--text-ink)' }}>核心机制：</strong>
+              {active.mechanism}
+            </div>
+            <div>
+              <strong style={{ color: 'var(--text-ink)' }}>代表文献：</strong>
+              {active.refs}
+            </div>
+          </div>
+        </div>
+      </div>
+    </VizCard>
+  );
+};
 
 // ============================================================================
 // 1. attention-threshold (Alman & Song 2023)
@@ -288,19 +1240,35 @@ const AttentionThreshold: React.FC<{ caption?: string }> = ({ caption }) => {
 
   return (
     <VizCard
-      eyebrow="Module 3 · Alman & Song (2023) 真实数值实验"
+      eyebrow="Module 3 · Alman & Song (2023) 真实数值实验 · 2026.12 修订"
       title="Bounded-Entry Softmax Attention 泰勒逼近相变曲线"
       description={
         caption ||
-        '真实计算精确 Softmax Attention（行减去 max 数值稳定）与 g 阶逐元素泰勒展开近似 P_g(QKᵀ/d) 的最大逐元素误差。'
+        '真实计算精确 Softmax Attention（行减去 max 数值稳定）与 g 阶逐元素泰勒展开近似 P_g(QKᵀ/d) 的最大逐元素误差。其亚二次下界现表述为：OV 假设条件下的亚二次下界（原 2023 论文经 SETH→OV 归约；2026.10 SETH 倒塌后，该下界现以孤悬开放的 OV 假设为条件）。'
       }
       footer={
         <span>
           <strong>试试看：</strong>切换至 <code>强相关对齐 &#123;±B&#125;</code>，将 <code>g</code> 设为奇数（如 <code>3</code>）并把{' '}
-          <code>B</code> 拖过 <code>√(ln n)</code>，观察右侧标量曲线 <code>P_g(s)</code> 在负半轴跌破 0 引发分母近零/变号警报。
+          <code>B</code> 拖过 <code>√(ln n)</code>，观察右侧标量曲线 <code>P_g(s)</code> 在负半轴跌破 0 引发分母近零/变号警报。注：此处数值实验刻画泰勒近似相变；排除一切真亚二次算法的理论壁垒为{' '}
+          <strong>OV 假设条件下的亚二次下界</strong>（🟡 2026.12 孤悬开放）。
         </span>
       }
     >
+      {/* 2026.12 Epistemic Status Note */}
+      <div
+        className="mb-4 rounded-xl border px-3.5 py-2 text-[0.78rem] leading-relaxed flex items-start gap-2"
+        style={{
+          backgroundColor: 'var(--accent-amber-soft)',
+          borderColor: 'color-mix(in srgb, var(--accent-amber) 40%, var(--border-hairline))',
+          color: 'var(--accent-amber)',
+        }}
+      >
+        <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+        <span>
+          <strong>2026.12 标尺更新：</strong>该定理现为{' '}
+          <strong>OV 假设条件下的亚二次下界</strong>（原 2023 论文经 <code>SETH → OV</code> 归约；2026.10 <code>SETH</code> 倒塌后，该下界现以孤悬开放的 <code>OV</code> 假设为条件，并非无条件下界，也不因 <code>¬SETH</code> 自动失效）。
+        </span>
+      </div>
       {/* Top configuration pills */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
         <div className="flex flex-wrap items-center gap-1.5 text-[0.76rem]">
@@ -1692,6 +2660,7 @@ const PointerChasing: React.FC<{ caption?: string }> = ({ caption }) => {
 };
 
 export const VISUALIZERS: Record<string, React.FC<{ caption?: string }>> = {
+  'fine-grained-domino': FineGrainedDomino,
   'attention-threshold': AttentionThreshold,
   'communication-matrix': CommunicationMatrix,
   'pointer-chasing': PointerChasing,

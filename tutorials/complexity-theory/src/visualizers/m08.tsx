@@ -615,7 +615,7 @@ const BqpGroverViz: React.FC<{ caption?: string }> = ({ caption }) => {
 };
 
 // ============================================================================
-// 2. capstone-planner — 三大硬核 Capstone 毕业项目交互式规划器
+// 2. capstone-planner — 四大硬核 Capstone 毕业项目交互式规划器
 // ============================================================================
 
 interface CapstoneMilestone {
@@ -626,7 +626,7 @@ interface CapstoneMilestone {
 }
 
 interface CapstoneRoute {
-  id: 'arch' | 'oversight' | 'gap';
+  id: 'arch' | 'oversight' | 'gap' | 'audit2026';
   shortLabel: string;
   title: string;
   tagline: string;
@@ -744,6 +744,41 @@ const CAPSTONE_ROUTES: CapstoneRoute[] = [
       { id: 'c4', phase: '对抗核验', title: '执行 ≥30 seeds 的网格扫描与 SGD 超参稳健性排查', detail: '确认性能断崖不是学习率或 batch size 选择不当导致的假象。' },
       { id: 'c5', phase: '对抗核验', title: '计算有限尺寸标度（Finite-Size Scaling）与傅里叶能量衰减诊断', detail: '比较实测经验相变点随规模 n 增大向理论阈值收敛的速度。' },
       { id: 'c6', phase: '报告验收', title: '打包可交互相图 Notebook / 网页报告与“工程启示”短评', detail: '将实验结果映射到 AI 训练中的“涌现悬崖”与不可学习性辩论。' },
+    ],
+  },
+  {
+    id: 'audit2026',
+    shortLabel: '路线 D：2026 前沿拆解与 Lean 审计',
+    title: '路线 D：2026 前沿证明拆解与 Lean 4 规范审计',
+    tagline: '连接 M3 (TR26-347 / 3SUM)、M4 (VP ≠ VNP / ω = 9/4) 与 Lean 4 语义对齐审校',
+    accent: 'var(--accent-plum)',
+    accentSoft: 'var(--accent-plum-soft)',
+    hypothesis:
+      '即使定理通过 Lean 4 内核 P 时间零幻觉校验，科研可信度仍决定于“人类数学原意 ⇔ 顶层 Lean 声明签名”的规范语义对齐与银河系常数的现实核算；通过对一篇 2026 关键突破做逐引理拆解或规范审计，可精确区分 🔵 多方独立确认与 🟣 尚待人工评审的真实边界。',
+    baseline:
+      '三选一主攻方向：（1）Mazor–Pass ECCC TR26-347 初等 GIR 2^{o(n)} #3-SAT 拆解；（2）Lovett / Karingula 简化版 3SUM 薄矩阵乘积（O(n^{1.9992})）；（3）anthropics/formal-math 或 openai/math 顶层 Lean 4 规范对齐审计。',
+    formulaAnchors: [
+      'ETH/SETH 证伪（🔵）：2^{o(n)} #3-SAT 算法，Mazor–Pass TR26-347 GIR 银河系门槛 n > 10¹⁰⁸',
+      '3SUM / APSP 破界（🔵）：改造 Schönhage 10-乘法恒等式的薄矩阵乘积，O(n^{1.9992}) / O(n^{2.9995})',
+      'VP ≠ VNP 与 ω = 9/4（🟣）：anthropics/formal-math m^{Ω((log m)^{1/3})} 与 openai/math exp(Ω((log n)^{5/4})) 顶层签名核验',
+    ],
+    risks: [
+      '规范语义漂移（Specification Drift）：Lean 编译通过但顶层定义偷偷排除了退化情形或改变特征域 / 量化顺序',
+      '误读银河系常数：把渐近 2^{o(n)} 或 n > 10¹⁰⁸ / 维数 > 2¹⁰⁴⁰⁰ 的理论破界误宣传为“现实工程已破解”',
+      '隐藏公理 / 工程捷径：未扫描 `#print axioms` 输出中的非标准公理、未审查 `sorryAx` 或 `Lean.ofReduceBool` 等信任基扩张',
+    ],
+    acceptance: [
+      '提交一份完整的依赖图与引理拆解文档（覆盖 GIR 归约链、3SUM 薄矩阵乘积张量恒等式或 Lean 顶层定理 DAG）',
+      '若选 Lean 审计：附 `#print axioms` 全量日志与逐字段“形式签名 vs 教材标准定义”对照核验表，显式标注 ≥3 处易出错语义边界',
+      '若选算法拆解：附 Python/Julia 玩具规模数值验证脚本与显式常数/指数交叉点估算（对照 2026.12 四级确定性标尺定级）',
+    ],
+    milestones: [
+      { id: 'd1', phase: '标靶锁定', title: '三选一锁定主攻目标（TR26-347 GIR / Lovett 3SUM / Lean 4 仓库审计）', detail: '对照 2026.12 四级确定性标尺明确当前目标属于 🔵 还是 🟣，并登记精确版本号/commit hash。' },
+      { id: 'd2', phase: '依赖测绘', title: '绘制主定理顶层陈述与核心辅助引理依赖 DAG', detail: '定位关键瓶颈步骤（如稀疏化常数、10-乘法张量分解或 Valiant 类定义封装）。' },
+      { id: 'd3', phase: '实证核验', title: '运行 `#print axioms` / 复现玩具规模薄矩阵乘积或 GIR 查询原型', detail: '对 Lean 仓库检查无 `sorry` 与额外信任公理；对算法路线在小维度上验证恒等式精确成立。' },
+      { id: 'd4', phase: '语义审计', title: '完成“形式化陈述 vs 经典教材定义”逐项对齐核查表', detail: '重点检查域特征（如 char=2 陷阱）、量词顺序、均匀/非均匀限制与常数隐含条件。' },
+      { id: 'd5', phase: '边界核算', title: '量化银河系常数与实用交叉阈值（对比真实工程规模）', detail: '计算理论算法优于朴素基线的最小 n₀（如 #3-SAT 的 10¹⁰⁸ 或结构化格 > 2¹⁰⁴⁰⁰ 界）。' },
+      { id: 'd6', phase: '报告验收', title: '撰写 2026 前沿审计简报与可复现验证脚本包', detail: '明确给出“已确认 / 存疑 / 尚待人工评审”三栏结论，并提出 1–2 个后续研究问题。' },
     ],
   },
 ];
@@ -877,11 +912,11 @@ ${acceptLines}
   return (
     <VizCard
       eyebrow="Module 8 · Capstone 毕业项目工作台"
-      title="三大硬核 Capstone 交互式规划器（进度自动存 localStorage）"
-      description="选择一条研究路线，勾选里程碑 checklist 并填写个人实验假设，右侧实时汇总可一键复制的 Markdown 项目规格书草稿。"
+      title="四大硬核 Capstone 交互式规划器（进度自动存 localStorage）"
+      description="选择一条研究路线（含新增的 2026 前沿拆解与 Lean 4 规范审计路线 D），勾选里程碑 checklist 并填写个人假设，右侧实时汇总可一键复制的 Markdown 项目规格书草稿。"
       footer={
         caption ||
-        '试试看：勾选几个里程碑并修改自定义项目标题，刷新页面后进度依然保留；完成后直接点击“一键复制 Markdown 规格书”粘贴至仓库 README。'
+        '试试看：切换到“路线 D：2026 前沿拆解与 Lean 审计”，勾选审计里程碑并填写目标仓库或论文编号，刷新页面后进度依然保留，直接一键复制为项目 README！'
       }
     >
       {/* Route tabs */}
@@ -985,7 +1020,11 @@ ${acceptLines}
               <span style={{ color: 'var(--text-secondary)' }}>算力预算 / 实验备注（可选）</span>
               <input
                 type="text"
-                placeholder="例如：单卡 4090 / 预算 6 小时 / 使用 PyTorch + 50 seeds"
+                placeholder={
+                  route.id === 'audit2026'
+                    ? '例如：主攻 openai/math 顶层 VP ≠ VNP 签名审计 / TR26-347 GIR 常数核算 / Lean 4'
+                    : '例如：单卡 4090 / 预算 6 小时 / 使用 PyTorch + 50 seeds'
+                }
                 value={projectNote}
                 onChange={(e) =>
                   setSaved((prev) => ({

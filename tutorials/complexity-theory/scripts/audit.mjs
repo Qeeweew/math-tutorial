@@ -18,6 +18,7 @@ const EXPECTED_VIZ = new Set([
   'cot-depth-time',
   'poly-approx-parity',
   'attention-threshold',
+  'fine-grained-domino',
   'communication-matrix',
   'pointer-chasing',
   'schwartz-zippel-grid',
